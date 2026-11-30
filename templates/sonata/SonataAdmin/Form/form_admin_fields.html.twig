@@ -88,7 +88,7 @@
     {%- if sortable is defined and sortable and multiple -%}
         {{- block('sonata_type_choice_multiple_sortable') -}}
     {%- else -%}
-    {%- set _enhance = adminlte4.select.enabled ?? (sonata_config is defined and sonata_config.getOption('use_select2')) -%}
+    {%- set _enhance = adminlte4.select.enhanced -%}
     {%- if _enhance and (attr['data-sonata-select2'] is not defined or attr['data-sonata-select2'] not in [false, 'false']) -%}
         {%- set attr = attr|merge({'data-controller': (attr['data-controller']|default('') ~ ' sonata-select')|trim}) -%}
         {%- if placeholder is defined and placeholder is not none -%}
@@ -189,52 +189,30 @@
 {% endblock %}
 
 {% block sonata_type_model_list_widget %}
-    {% import '@ByteworksSonataTheme/association.html.twig' as association %}
     {% set association_admin = sonata_admin.field_description.associationadmin %}
     {% set translation_domain_buttons = btn_translation_domain|default(null) is same as(false) ? false : btn_translation_domain|default(btn_catalogue) %}
-    {% set _association_admin = sonata_admin.field_description.associationadmin %}
-    {% set values = {
-        field: id,
-        mode: 'list',
-        shortUrl: association.short_url(sonata_admin, '__OBJECT_ID__', app) ~ '',
-        editUrl: _association_admin.hasRoute('edit') and _association_admin.hasAccess('edit') ? _association_admin.generateUrl('edit', {(_association_admin.idParameter): '__OBJECT_ID__'}) : '',
-        placeholder: sonata_admin.field_description.option('placeholder', 'short_object_description_placeholder')|trans({}, 'SonataAdminBundle'),
-        loading: 'loading_information'|trans({}, 'SonataAdminBundle'),
+    {% embed '@ByteworksSonataTheme/association_list.html.twig' with {
+        object_id: sonata_admin.value ? association_admin.urlSafeIdentifier(sonata_admin.value) : null,
     } %}
-    <div id="field_container_{{ id }}" class="field-container" {{ stimulus_controller('sonata-association', values) }}>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <span id="field_widget_{{ id }}" class="field-short-description" {{ stimulus_target('sonata-association', 'description') }}>
-                {% if sonata_admin.value and association_admin.urlSafeIdentifier(sonata_admin.value) is not null %}
-                    {{ render(association.short_url(sonata_admin, association_admin.urlSafeIdentifier(sonata_admin.value), app)) }}
-                {% elseif sonata_admin.field_description.option('placeholder', 'short_object_description_placeholder') %}
-                    <span class="inner-field-short-description text-body-secondary">
-                        {{ sonata_admin.field_description.option('placeholder', 'short_object_description_placeholder')|trans({}, 'SonataAdminBundle') }}
-                    </span>
-                {% endif %}
-            </span>
-            <span id="field_actions_{{ id }}" class="field-actions btn-group btn-group-sm">
+        {% block association_list_buttons %}
+            {% import '@ByteworksSonataTheme/association.html.twig' as association %}
+            {# a disabled field cannot change its object: no list, add or delete; the object can still be edited #}
+            {% if not disabled %}
                 {% if association_admin.hasRoute('list') and association_admin.hasAccess('list') and btn_list %}
                     {{ association.button(association_admin.generateUrl('list', {select: true}), 'openList', 'fas fa-list', btn_list, translation_domain_buttons) }}
                 {% endif %}
                 {% if association_admin.hasRoute('create') and association_admin.hasAccess('create') and btn_add %}
                     {{ association.button(association_admin.generateUrl('create'), 'openAdd', 'fas fa-plus-circle', btn_add, translation_domain_buttons) }}
                 {% endif %}
-                {% if association_admin.hasRoute('edit') and association_admin.hasAccess('edit') and btn_edit %}
-                    {{ association.button(sonata_admin.value is null ? '#' : association_admin.generateUrl('edit', {(association_admin.idParameter): association_admin.urlSafeIdentifier(sonata_admin.value)}), 'openEdit', 'fas fa-pencil-alt', btn_edit, translation_domain_buttons, sonata_admin.value is null, 'editButton') }}
-                {% endif %}
-                {% if btn_delete %}
-                    {{ association.button('#', 'remove', 'fas fa-minus-circle', btn_delete, translation_domain_buttons) }}
-                {% endif %}
-            </span>
-        </div>
-        <span class="d-none">
-            {# a hidden input cannot be required: the browser could not focus it to report the error #}
-            {{ form_widget(form, {required: false, attr: {
-                'data-sonata-association-target': 'input',
-                'data-action': 'change->sonata-association#refresh',
-            }}) }}
-        </span>
-    </div>
+            {% endif %}
+            {% if association_admin.hasRoute('edit') and association_admin.hasAccess('edit') and btn_edit %}
+                {{ association.button(sonata_admin.value is null ? '#' : association_admin.generateUrl('edit', {(association_admin.idParameter): association_admin.urlSafeIdentifier(sonata_admin.value)}), 'openEdit', 'fas fa-pencil-alt', btn_edit, translation_domain_buttons, sonata_admin.value is null, 'editButton') }}
+            {% endif %}
+            {% if btn_delete and not disabled %}
+                {{ association.button('#', 'remove', 'fas fa-minus-circle', btn_delete, translation_domain_buttons) }}
+            {% endif %}
+        {% endblock %}
+    {% endembed %}
 {% endblock %}
 
 {% block sonata_type_model_autocomplete_widget %}

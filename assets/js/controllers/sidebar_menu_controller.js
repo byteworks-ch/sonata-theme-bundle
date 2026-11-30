@@ -2,9 +2,10 @@ import { Controller } from '@hotwired/stimulus';
 import { HOLD_CLASS, rememberHold } from '../lib/sidebar-hold';
 
 /*
- * Remembers which groups of the sidebar menu are open (cookie "sonata_sidebar_open", the names of the groups,
- * read by the server, so the menu renders open without a jump), and which groups the user closed (cookie
- * "sonata_sidebar_closed"): the group of the current page opens by itself, unless the user closed it. AdminLTE's
+ * Remembers which groups of the sidebar menu are open (cookie "sonata_sidebar_open", the keys of the groups in
+ * data-adminlte4-group: the name, for a group inside a group the path of names, read by the server, so the menu
+ * renders open without a jump), and which groups the user closed (cookie "sonata_sidebar_closed"): the group of the
+ * current page opens by itself, unless the user closed it. Groups at every level count. AdminLTE's
  * treeview opens and closes them and sets the class right after these events, before its animation; the events have
  * dots in their names, which Stimulus actions cannot express.
  *

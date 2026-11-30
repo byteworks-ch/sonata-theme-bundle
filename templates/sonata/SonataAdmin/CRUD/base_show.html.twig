@@ -90,7 +90,7 @@
             {% for code in groups %}
                 {% set show_group = admin.showgroups[code] %}
 
-                <div class="{{ show_group.class|default('col-12') }}">
+                <div class="{{ show_group.class|default('col-12')|adminlte4_class }}">
                     <div class="{{ show_group.box_class|adminlte4_card_class }} mb-3">
                         <div class="card-header">
                             <h4 class="card-title">

@@ -7,6 +7,13 @@ autocomplete:
     no_results: No results found
     too_short: '{1} Please enter 1 or more characters|]1,Inf[ Please enter %count% or more characters'
     loading_more: Loading more results…
+modal:
+    close: Close
+inline_edit:
+    save: Save
+    cancel: Cancel
+request:
+    failed: The request failed. Please try again.
 sortable:
     move: Move (drag, or arrow keys)
 audit:
@@ -14,6 +21,8 @@ audit:
 batch:
     action: Batch action
 list:
+    filter:
+        clear: Clear filter
     empty:
         none: No entries yet.
         filtered: No entries match these filters.

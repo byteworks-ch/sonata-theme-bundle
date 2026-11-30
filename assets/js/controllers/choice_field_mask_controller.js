@@ -1,9 +1,10 @@
 import { Controller } from '@hotwired/stimulus';
+import { restoreRequired, suspendRequired } from '../lib/required';
 
 /*
  * Choice field mask (ChoiceFieldMaskType; replaces Sonata's inline script): only the fields mapped to the selected
- * choice are shown. Hidden fields are not required (marked with data-required="required" to restore it, as in
- * Sonata); in an inline table, the cell and its column header are hidden too.
+ * choice are shown. Hidden fields are not required (lib/required.js, marked as in Sonata); in an inline table, the cell
+ * and its column header are hidden too.
  */
 export default class extends Controller {
     static values = { form: String, allFields: Array, map: Object, inlineTable: Boolean };
@@ -59,15 +60,9 @@ export default class extends Controller {
         }
 
         if (visible) {
-            container.querySelectorAll('[data-required="required"]').forEach((input) => {
-                input.required = true;
-                input.removeAttribute('data-required');
-            });
+            container.querySelectorAll('[data-adminlte4-required-off]').forEach((input) => restoreRequired(input, 'mask'));
         } else {
-            container.querySelectorAll('[required]').forEach((input) => {
-                input.required = false;
-                input.setAttribute('data-required', 'required');
-            });
+            container.querySelectorAll('[required], [data-adminlte4-required-off]').forEach((input) => suspendRequired(input, 'mask'));
         }
     }
 }

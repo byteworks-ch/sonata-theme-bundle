@@ -9,7 +9,10 @@
         "sonata-project/admin-bundle": "^4.45",
         "symfony/config": "^7.4 || ^8.1",
         "symfony/dependency-injection": "^7.4 || ^8.1",
+        "symfony/deprecation-contracts": "^3.0",
+        "symfony/form": "^7.4 || ^8.1",
         "symfony/http-kernel": "^7.4 || ^8.1",
+        "symfony/stimulus-bundle": "^2.22 || ^3.0",
         "symfony/twig-bundle": "^7.4 || ^8.1",
         "twig/twig": "^3.15"
     },
@@ -26,6 +29,7 @@
         "symfony/css-selector": "^7.4 || ^8.1",
         "symfony/dotenv": "^7.4 || ^8.1",
         "symfony/framework-bundle": "^7.4 || ^8.1",
+        "symfony/runtime": "^7.4 || ^8.1",
         "symfony/security-acl": "^3.5",
         "symfony/security-bundle": "^7.4 || ^8.1",
         "symfony/validator": "^7.4 || ^8.1",
@@ -45,6 +49,9 @@
         }
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "symfony/runtime": false
+        }
     }
 }

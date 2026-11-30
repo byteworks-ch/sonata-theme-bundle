@@ -18,16 +18,49 @@ export default class extends Controller {
     defaultValues: Object,
   };
 
+  initialize() {
+    // Theme: see undoSubmit()
+    this.undoSubmit = this.undoSubmit.bind(this);
+  }
+
   connect() {
     const withAdvanced = this.advancedTargets.find((advanced) => !advanced.hidden) !== undefined;
     this.advancedTargets.forEach((advanced) => {
       advanced.hidden = !withAdvanced;
     });
+    window.addEventListener('pageshow', this.undoSubmit);
+  }
+
+  disconnect() {
+    window.removeEventListener('pageshow', this.undoSubmit);
+  }
+
+  // Theme: back on the list from the page its filters led to, the browser may restore the list from its back/forward
+  // cache as it was left, prepared for that submit (fields without their names, hidden fields added, the button
+  // disabled); the next filter would send it so. The preparation is undone. Sonata's original has the same bug.
+  undoSubmit(event) {
+    if (!event.persisted || !this.prepared) {
+      return;
+    }
+    this.prepared.names.forEach(([element, name]) => element.setAttribute('name', name));
+    this.prepared.inputs.forEach((input) => input.remove());
+    this.prepared = null;
+    this.submitterTarget.disabled = false;
   }
 
   prepareSubmit() {
+    // Theme: what undoSubmit() undoes
+    this.prepared = { names: [], inputs: [] };
+
+    // Theme: Sonata resets every field inside a hidden element, meant for the filters and operators that are hidden.
+    // The panel itself is hidden when none of its filters shows, but the filters under the column headers (see the
+    // theme's base_list.html.twig) still submit this form; its own hidden fields (page, sort, per page) then keep their
+    // values.
     this.formElements
-      .filter((element) => element.closest('[hidden]'))
+      .filter((element) => {
+        const hidden = element.closest('[hidden]');
+        return hidden !== null && hidden !== this.element;
+      })
       .forEach((element) => controlReset(element));
 
     const defaults = convertQueryStringToObject(
@@ -43,6 +76,7 @@ export default class extends Controller {
       const elementValue = controlValue(element) || defaultValue;
 
       if (JSON.stringify(defaultElementValue) === JSON.stringify(elementValue)) {
+        this.prepared.names.push([element, element.name]);
         element.removeAttribute('name');
       } else if (element.multiple && JSON.stringify(elementValue) === '[]') {
         // Empty array values will not be submitted, but we need to override
@@ -58,6 +92,8 @@ export default class extends Controller {
         input.value = '';
 
         this.formTarget.appendChild(input);
+        this.prepared.inputs.push(input);
+        this.prepared.names.push([element, element.name]);
         element.removeAttribute('name');
       } else {
         changed.push(element);
@@ -71,6 +107,7 @@ export default class extends Controller {
       input.value = 'reset';
 
       this.formTarget.appendChild(input);
+      this.prepared.inputs.push(input);
     }
 
     this.submitterTarget.disabled = true;

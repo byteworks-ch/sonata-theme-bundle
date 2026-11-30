@@ -7,6 +7,8 @@ namespace Byteworks\SonataThemeBundle\Skin;
 /**
  * Color arithmetic as Bootstrap's Sass does it (tint-color, shade-color, color-contrast), so colors configured
  * without a Sass build get the same derived values as the colors AdminLTE compiles.
+ *
+ * @internal
  */
 final class Color
 {

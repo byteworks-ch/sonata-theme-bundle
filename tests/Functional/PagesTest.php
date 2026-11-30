@@ -224,6 +224,8 @@ final class PagesTest extends WebTestCase
         self::assertSelectorExists('body.login-page main.login-box .card .card-header .adminlte4-login-logo img');
         self::assertSelectorExists('.login-card-body form .input-group .input-group-text');
         self::assertSelectorExists('link[href*="bundles/byteworkssonatatheme/app.css"]');
+        // Sonata's options for its scripts: sonata-confirm-exit reads them when app.js registers it
+        self::assertSelectorExists('meta[name="sonata-config"]');
         self::assertSelectorNotExists('.app-sidebar');
     }
 
@@ -267,5 +269,9 @@ final class PagesTest extends WebTestCase
             self::assertDoesNotMatchRegularExpression($legacy, $content, \sprintf('Legacy markup %s found.', $legacy));
         }
         self::assertDoesNotMatchRegularExpression('#<script(?![^>]*\bsrc=)[^>]*>#i', $content, 'Inline script found.');
+        // no style attributes (a strict CSP blocks them), except the one of Sonata's option header_style the author
+        // list sets (tests/App/Admin/AuthorAdmin.php)
+        preg_match_all('#\sstyle="([^"]*)"#', $content, $styles);
+        self::assertSame([], array_values(array_diff($styles[1], ['width: 50%'])), 'Style attribute found.');
     }
 }

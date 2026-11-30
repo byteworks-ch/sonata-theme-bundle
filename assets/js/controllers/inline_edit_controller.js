@@ -1,5 +1,6 @@
 import { Controller } from '@hotwired/stimulus';
-import { XHR_HEADERS } from '../lib/http';
+import { failedRequest, request } from '../lib/http';
+import label from '../lib/label';
 
 /*
  * Inline editing of a list cell (option "editable"; Sonata used X-editable). Reads the same attributes:
@@ -7,23 +8,31 @@ import { XHR_HEADERS } from '../lib/http';
  * JSON), data-title, data-url. Sends the value to Sonata, which answers with the new cell.
  */
 export default class extends Controller {
+    initialize() {
+        this.open = this.open.bind(this);
+        this.keydown = (event) => {
+            if ('Enter' === event.key || ' ' === event.key) {
+                this.open(event);
+            }
+        };
+    }
+
     connect() {
         this.element.classList.add('adminlte4-inline-edit');
         this.element.setAttribute('role', 'button');
         this.element.tabIndex = 0;
         this.element.title = this.element.dataset.title ?? '';
-        this.open = this.open.bind(this);
         this.element.addEventListener('click', this.open);
-        this.element.addEventListener('keydown', (event) => {
-            if ('Enter' === event.key || ' ' === event.key) {
-                this.open(event);
-            }
-        });
+        this.element.addEventListener('keydown', this.keydown);
     }
 
+    // an open form goes and the cell shows again, so the cell opens anew once connected again
     disconnect() {
         this.element.removeEventListener('click', this.open);
+        this.element.removeEventListener('keydown', this.keydown);
         this.form?.remove();
+        this.form = undefined;
+        this.element.hidden = false;
     }
 
     open(event) {
@@ -81,12 +90,12 @@ export default class extends Controller {
         save.type = 'submit';
         save.className = 'btn btn-sm btn-primary';
         save.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i>';
-        save.setAttribute('aria-label', 'OK');
+        save.setAttribute('aria-label', label('ADMINLTE4_SAVE', 'Save'));
         const cancel = document.createElement('button');
         cancel.type = 'button';
         cancel.className = 'btn btn-sm btn-outline-secondary';
         cancel.innerHTML = '<i class="fas fa-times" aria-hidden="true"></i>';
-        cancel.setAttribute('aria-label', 'Cancel');
+        cancel.setAttribute('aria-label', label('ADMINLTE4_CANCEL', 'Cancel'));
         cancel.addEventListener('click', () => this.close());
         const feedback = document.createElement('div');
         feedback.className = 'invalid-feedback d-block w-100';
@@ -136,18 +145,24 @@ export default class extends Controller {
         }
 
         button.disabled = true;
-        const response = await fetch(this.element.dataset.url, {
-            method: 'POST',
-            body,
-            headers: { ...XHR_HEADERS, Accept: 'application/json' },
-            credentials: 'same-origin',
-        });
-        const json = await response.json().catch(() => '');
-        button.disabled = false;
+        // Sonata answers with a JSON string: the new cell, or the message of an error. Anything else (no answer, the
+        // login page once the session ended, an error page) is a failed request; the form stays, to be sent again.
+        let json = null;
+        let response;
+        try {
+            response = await request(this.element.dataset.url, { method: 'POST', body, headers: { Accept: 'application/json' } });
+            if ((response.headers.get('Content-Type') ?? '').includes('json')) {
+                json = await response.json().catch(() => null);
+            }
+        } catch (error) {
+            failedRequest(error);
+        } finally {
+            button.disabled = false;
+        }
 
-        if (!response.ok) {
+        if (!response?.ok || 'string' !== typeof json) {
             control.classList.add('is-invalid');
-            feedback.textContent = 'string' === typeof json ? json : response.statusText;
+            feedback.textContent = 'string' === typeof json && '' !== json ? json : label('ADMINLTE4_REQUEST_FAILED', 'The request failed. Please try again.');
             feedback.hidden = false;
 
             return;

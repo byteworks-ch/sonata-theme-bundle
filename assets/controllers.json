@@ -13,6 +13,10 @@
                 "enabled": true,
                 "fetch": "eager"
             },
+            "adminlte4-list-filter": {
+                "enabled": true,
+                "fetch": "eager"
+            },
             "adminlte4-sidebar": {
                 "enabled": true,
                 "fetch": "eager"

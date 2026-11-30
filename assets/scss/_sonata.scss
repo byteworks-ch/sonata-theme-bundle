@@ -13,6 +13,19 @@
     @extend .btn-outline-secondary;
 }
 
+// The link of a stats block (AdminLTE's small box) in the text color of the box, which text-bg-* sets for its color
+// (also for a palette color or an own one), underlined on hover.
+.small-box > .small-box-footer {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+        color: inherit;
+        text-decoration: underline;
+    }
+}
+
 // Sticky form actions (option use_stickyforms).
 .adminlte4-sticky-forms .sonata-ba-form-actions {
     position: sticky;

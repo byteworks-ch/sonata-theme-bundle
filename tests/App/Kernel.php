@@ -192,7 +192,8 @@ final class Kernel extends BaseKernel
             'options' => ['default_translation_domain' => 'messages'],
             'security' => $this->isAcl()
                 ? ['handler' => 'sonata.admin.security.handler.acl', 'acl_user_manager' => AclUserManager::class]
-                : [],
+                // every action for everybody, without a login (Sonata's default until 5.0, deprecated unless named)
+                : ['handler' => 'sonata.admin.security.handler.noop'],
             'dashboard' => [
                 'groups' => [
                     'blog' => ['label' => 'Blog', 'icon' => 'fas fa-newspaper'],

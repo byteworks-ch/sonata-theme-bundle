@@ -7,7 +7,7 @@
     <div class="row">
     {% for code in groups|filter(code => admin.formgroups[code] is defined) %}
         {% set form_group = admin.formgroups[code] %}
-        <div class="{{ form_group.class|default('col-12') }}">
+        <div class="{{ form_group.class|default('col-12')|adminlte4_class }}">
             <div class="{{ form_group.box_class|adminlte4_card_class }} mb-3">
                 <div class="card-header">
                     <h4 class="card-title">

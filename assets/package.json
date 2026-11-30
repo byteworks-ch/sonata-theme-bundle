@@ -25,6 +25,13 @@
                 "fetch": "eager",
                 "enabled": true
             },
+            "adminlte4-list-filter": {
+                "main": "js/controllers/list_filter_controller.js",
+                "name": "adminlte4-list-filter",
+                "webpackMode": "eager",
+                "fetch": "eager",
+                "enabled": true
+            },
             "adminlte4-sidebar": {
                 "main": "js/controllers/sidebar_controller.js",
                 "name": "adminlte4-sidebar",

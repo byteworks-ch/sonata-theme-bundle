@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import TomSelect from 'tom-select';
+import { createTomSelect, destroyTomSelect, tomSelectOptions } from '../lib/tom-select';
 
 /*
  * Select enhancement (Tom Select; Sonata used Select2). Reads Sonata's attributes: data-placeholder,
@@ -15,6 +15,8 @@ import TomSelect from 'tom-select';
 export default class extends Controller {
     connect() {
         const select = this.element;
+        // connected again after a move within the document (see disconnect()): Stimulus keeps this controller, and
+        // its Tom Select is still there
         if (select.tomselect) {
             return;
         }
@@ -27,39 +29,27 @@ export default class extends Controller {
             : !select.required && null !== emptyOption;
         const minimumForSearch = Number(dataset.sonataSelect2MinimumResultsForSearch ?? 10);
 
-        const plugins = {};
-        if (select.multiple) {
-            plugins.remove_button = { title: '' };
-            if ('true' === dataset.sonataSortable) {
-                plugins.drag_drop = {};
-            }
-        } else if (allowClear) {
-            plugins.clear_button = { title: '' };
-        }
-
         const create = 'true' === dataset.sonataSelect2AllowTags;
         const options = {
-            plugins,
+            ...tomSelectOptions(select, { multiple: select.multiple, allowClear }),
             placeholder,
-            maxOptions: null,
             create,
-            hidePlaceholder: false,
         };
         if (select.multiple) {
+            if ('true' === dataset.sonataSortable) {
+                options.plugins.drag_drop = {};
+            }
             options.maxItems = Number(dataset.sonataSelect2MaximumSelectionLength) || null;
         }
         if (!create) {
             if (select.options.length >= minimumForSearch) {
-                plugins.dropdown_input = {};
+                options.plugins.dropdown_input = {};
             } else {
                 options.controlInput = null;
             }
         }
-        if (!select.closest('.modal')) {
-            options.dropdownParent = 'body';
-        }
 
-        this.tomSelect = new TomSelect(select, options);
+        this.tomSelect = createTomSelect(select, options);
         if ('true' === dataset.sonataSortable) {
             this.tomSelect.on('change', () => this.followOrder());
         }
@@ -77,7 +67,8 @@ export default class extends Controller {
     }
 
     disconnect() {
-        this.tomSelect?.destroy();
-        this.tomSelect = undefined;
+        if (destroyTomSelect(this.element, this.tomSelect)) {
+            this.tomSelect = undefined;
+        }
     }
 }

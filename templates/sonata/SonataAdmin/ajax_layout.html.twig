@@ -4,8 +4,9 @@
 #}
 {% block content %}
     {% set _list_table = block('list_table') is defined ? block('list_table')|trim : null %}
-    {% set _list_filters = block('list_filters') is defined ? block('list_filters')|trim : null %}
+    {# after the table and before the panel, as the panel: see CRUD/base_list.html.twig #}
     {% set _list_filters_actions = block('list_filters_actions') is defined ? block('list_filters_actions')|trim : null %}
+    {% set _list_filters = block('list_filters') is defined ? block('list_filters')|trim : null %}
 
     {% block preview %}{% endblock %}
     {% block form %}{% endblock %}
@@ -21,17 +22,7 @@
                         {{ _list_filters_actions|raw }}
                     {% endif %}
                     {% if _has_list_modes %}
-                        <div class="btn-group btn-group-sm" role="group">
-                            {% for mode, settings in admin.listModes %}
-                                <a href="{{ admin.generateUrl('list', app.request.query.all|merge({_list_mode: mode})) }}" class="btn btn-outline-secondary{% if admin.getListMode() == mode %} active{% endif %}">
-                                    {% if settings.icon is not defined and settings.class is defined %}
-                                        <i class="{{ settings.class }}" aria-hidden="true"></i>
-                                    {% else %}
-                                        {{ settings.icon|default('')|parse_icon }}
-                                    {% endif %}
-                                </a>
-                            {% endfor %}
-                        </div>
+                        {{ include('@ByteworksSonataTheme/list_modes.html.twig') }}
                     {% endif %}
                 </div>
             {% endif %}

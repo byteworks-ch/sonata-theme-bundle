@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Byteworks\SonataThemeBundle;
 
 use Byteworks\SonataThemeBundle\Controller\ColorsController;
+use Byteworks\SonataThemeBundle\Datagrid\FilterPosition;
 use Byteworks\SonataThemeBundle\DependencyInjection\Compiler\TemplatePathPass;
 use Byteworks\SonataThemeBundle\Skin\ColorCatalog;
 use Byteworks\SonataThemeBundle\Skin\ColorCss;
@@ -17,6 +18,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+
 /**
  * AdminLTE 4 theme for SonataAdminBundle: replaces Sonata's templates (by name, see TemplatePathPass) and assets
  * (through the sonata_admin configuration); Sonata's PHP code stays as it is.
@@ -26,7 +29,12 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
  *     palette: string,
  *     colors: array<string, string|array{light: string, dark?: ?string}>,
  *     skins: array<string, array{header: array{background: string, theme: ?string}, sidebar: array{background: string, theme: ?string}, primary: string}>,
+ *     color_mode: array{default: string, toggle: bool},
  *     sidebar: array{mini: bool, collapsed: bool},
+ *     brand: array{url: ?string, text: ?string, logo: array{light: ?string, dark: ?string, mini_light: ?string, mini_dark: ?string}},
+ *     layout: array{fixed_header: bool, fixed_footer: bool, fullscreen: bool, compact: bool, breadcrumb: string},
+ *     select: array{enabled: ?bool},
+ *     list: array{filter_position: string},
  * }
  */
 final class ByteworksSonataThemeBundle extends AbstractBundle
@@ -139,6 +147,21 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('list')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->enumNode('filter_position')
+                            // the position "toolbar" up to 1.2 is the panel now (with a deprecation)
+                            ->beforeNormalization()
+                                ->ifTrue(static fn (mixed $value): bool => FilterPosition::Toolbar->value === $value)
+                                ->then(static fn (string $value): string => (FilterPosition::fromOption($value) ?? FilterPosition::Panel)->value)
+                            ->end()
+                            ->info('Default place of the list filters, which a filter\'s option "adminlte4_position" overrides: "panel" (Sonata\'s filter panel) or "column" (the row under the column headers, for a filter with a column of its name; the others stay in the panel).')
+                            ->values(FilterPosition::values())
+                            ->defaultValue(FilterPosition::Panel->value)
+                        ->end()
+                    ->end()
+                ->end()
             ->end();
     }
 
@@ -156,6 +179,8 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
     {
         // The theme's assets replace Sonata's (jQuery, Bootstrap 3, AdminLTE 2); the datepicker of the form
         // extensions is no jQuery code and stays. The stylesheet of AdminLTE's color palette follows the theme's.
+        // Symfony adds a project's own lists of assets to these instead of replacing them, so Sonata's own files are
+        // removed as well, in case a project's configuration still names them.
         $stylesheets = [self::ASSETS_PATH . '/app.css'];
         $palette     = $this->configuredPalette($builder);
         if (isset(self::PALETTE_STYLESHEETS[$palette])) {
@@ -167,8 +192,10 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
             // no AdminLTE 2 skin: Sonata loads neither its stylesheet nor its class
             'options' => ['skin' => null],
             'assets'  => [
-                'stylesheets' => $stylesheets,
-                'javascripts' => [self::ASSETS_PATH . '/app.js', 'bundles/sonataform/app.js'],
+                'stylesheets'        => $stylesheets,
+                'javascripts'        => [self::ASSETS_PATH . '/app.js', 'bundles/sonataform/app.js'],
+                'remove_stylesheets' => ['bundles/sonataadmin/app.css'],
+                'remove_javascripts' => ['bundles/sonataadmin/app.js'],
             ],
         ]);
     }
@@ -178,7 +205,7 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
      */
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        // processed by the tree of configure(), so of this shape (the further options are passed on as they are)
+        // processed by the tree of configure(), so of this shape
         /** @var ThemeConfig $theme */
         $theme = $config;
         try {
@@ -195,7 +222,7 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
 
         $container->services()
             ->set('byteworks_sonata_theme.twig.theme_extension', ThemeExtension::class)
-                ->args([$options])
+                ->args([$options, service('sonata.admin.configuration')])
                 ->tag('twig.extension')
             ->set(ColorsController::class)
                 ->args([ColorCss::generate($theme['colors'])])
@@ -213,13 +240,10 @@ final class ByteworksSonataThemeBundle extends AbstractBundle
      */
     private function configuredPalette(ContainerBuilder $builder): string
     {
-        $palette = ColorCatalog::PALETTE_DEFAULT;
-        foreach ($builder->getExtensionConfig(self::ALIAS) as $config) {
-            if (\is_string($config['palette'] ?? null)) {
-                $palette = $config['palette'];
-            }
-        }
+        // Symfony (from 8.2 on) types each configuration as any value the root of a tree may take, not as an array;
+        // array_column() skips one that is no array.
+        $palettes = array_filter(array_column($builder->getExtensionConfig(self::ALIAS), 'palette'), \is_string(...));
 
-        return $palette;
+        return [] === $palettes ? ColorCatalog::PALETTE_DEFAULT : $palettes[array_key_last($palettes)];
     }
 }

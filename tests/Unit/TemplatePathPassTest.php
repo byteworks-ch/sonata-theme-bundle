@@ -45,4 +45,17 @@ final class TemplatePathPassTest extends TestCase
         $namespaces = array_map(static fn (array $call): string => $call[1][1], $loader->getMethodCalls());
         self::assertSame(['SonataAdmin', 'SonataAdmin'], $namespaces);
     }
+
+    public function testAnInstalledBundleWithoutItsPathFailsLoudly(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('kernel.bundles', ['SonataAdminBundle' => 'Sonata\\AdminBundle\\SonataAdminBundle']);
+        // TwigBundle registered the paths in another way: the theme would not apply
+        $container->setDefinition('twig.loader.native_filesystem', new Definition());
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage('The theme cannot put its templates before those of SonataAdminBundle: TwigBundle registered no path of the namespace "@SonataAdmin"');
+
+        (new TemplatePathPass(\dirname(__DIR__, 2).'/templates/sonata'))->process($container);
+    }
 }

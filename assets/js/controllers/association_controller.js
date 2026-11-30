@@ -1,6 +1,8 @@
 import { Controller } from '@hotwired/stimulus';
-import { createModal, spinner } from '../lib/modal';
-import { XHR_HEADERS, getHtml, htmlToElement, postForm } from '../lib/http';
+import { createModal, failure, spinner } from '../lib/modal';
+import { RequestError, failedRequest, getHtml, htmlToElement, postForm } from '../lib/http';
+import label from '../lib/label';
+import { restoreRequired, suspendRequired } from '../lib/required';
 
 /*
  * Association fields of Sonata (replaces the jQuery code of Sonata's association templates), on the field container
@@ -24,8 +26,21 @@ export default class extends Controller {
         shortUrl: String,
         editUrl: String,
         placeholder: String,
-        loading: { type: String, default: 'Loading…' },
+        // Sonata's text, from the template or the layout's meta tag (lib/label.js)
+        loading: String,
     };
+
+    get loadingText() {
+        return this.loadingValue || label('ADMINLTE4_LOADING', 'Loading…');
+    }
+
+    connect() {
+        // the column widths of an inline table (attribute data-col-width of its fields), set here: an attribute
+        // "style" in the markup would need a CSP that allows inline styles
+        this.element.querySelectorAll('col[data-width]').forEach((col) => {
+            col.style.width = col.dataset.width;
+        });
+    }
 
     /* inline collection: a new row */
     async append(event) {
@@ -34,10 +49,16 @@ export default class extends Controller {
         button.classList.add('disabled');
         try {
             const response = await postForm(this.appendUrlValue, this.element.closest('form'));
+            if (!response.ok) {
+                throw new RequestError(`${response.status} ${response.statusText}`);
+            }
             const html = await response.text();
             if ('' !== html.trim()) {
                 this.replaceContainer(html);
             }
+        } catch (error) {
+            failedRequest(error);
+            this.showFailure();
         } finally {
             button.classList.remove('disabled');
         }
@@ -55,12 +76,10 @@ export default class extends Controller {
             if (field === checkbox) {
                 return;
             }
-            if (deleted && field.required) {
-                field.required = false;
-                field.dataset.required = 'true';
-            } else if (!deleted && 'true' === field.dataset.required) {
-                field.required = true;
-                delete field.dataset.required;
+            if (deleted) {
+                suspendRequired(field, 'deleted');
+            } else {
+                restoreRequired(field, 'deleted');
             }
         });
         row.querySelectorAll('.sonata-ba-field-error-messages').forEach((messages) => {
@@ -109,11 +128,28 @@ export default class extends Controller {
 
             return;
         }
-        this.descriptionTarget.replaceChildren(spinner(this.loadingValue));
-        this.descriptionTarget.innerHTML = await getHtml(this.shortUrlValue.replace('__OBJECT_ID__', encodeURIComponent(id)));
+        // an answer that comes after a later request's is dropped
+        const request = (this.descriptionRequest ?? 0) + 1;
+        this.descriptionRequest = request;
+        this.descriptionTarget.replaceChildren(spinner(this.loadingText));
+        try {
+            const html = await getHtml(this.shortUrlValue.replace('__OBJECT_ID__', encodeURIComponent(id)));
+            if (request === this.descriptionRequest) {
+                this.descriptionTarget.innerHTML = html;
+            }
+        } catch (error) {
+            failedRequest(error);
+            if (request === this.descriptionRequest) {
+                this.descriptionTarget.replaceChildren(failure());
+            }
+        }
     }
 
     openModal(link, purpose) {
+        // a second click while it opens
+        if (this.modal?.isOpen()) {
+            return;
+        }
         this.purpose = purpose;
         this.modal = createModal({ title: (link.getAttribute('title') || link.textContent).trim() });
         this.modal.element.addEventListener('click', (event) => this.modalClick(event));
@@ -123,8 +159,21 @@ export default class extends Controller {
     }
 
     async load(url) {
-        this.modal.body.replaceChildren(spinner(this.loadingValue));
-        this.modal.body.innerHTML = await getHtml(url);
+        // an answer that comes after a later request's is dropped
+        const request = (this.modalRequest ?? 0) + 1;
+        this.modalRequest = request;
+        this.modal.body.replaceChildren(spinner(this.loadingText));
+        try {
+            const html = await getHtml(url);
+            if (request === this.modalRequest) {
+                this.modal.body.innerHTML = html;
+            }
+        } catch (error) {
+            failedRequest(error);
+            if (request === this.modalRequest) {
+                this.modal.body.replaceChildren(failure());
+            }
+        }
     }
 
     modalClick(event) {
@@ -165,18 +214,33 @@ export default class extends Controller {
             return;
         }
 
-        const response = await postForm(form.action, form, event.submitter, 'application/json');
-        if ((response.headers.get('Content-Type') ?? '').includes('json')) {
-            const json = await response.json();
-            if (response.ok && 'ok' === json.result) {
-                this.created(json.objectId, json.objectName);
-            } else {
-                this.showViolations(form, json);
-            }
+        try {
+            const response = await postForm(form.action, form, event.submitter, 'application/json');
+            if ((response.headers.get('Content-Type') ?? '').includes('json')) {
+                const json = await response.json().catch((error) => {
+                    throw new RequestError(`No JSON: ${form.action}`, { cause: error });
+                });
+                if (response.ok && 'ok' === json.result) {
+                    this.created(json.objectId, json.objectName);
+                } else {
+                    this.showViolations(form, json);
+                }
 
-            return;
+                return;
+            }
+            if (!response.ok) {
+                throw new RequestError(`${response.status} ${response.statusText}`);
+            }
+            this.modal.body.innerHTML = await response.text();
+        } catch (error) {
+            failedRequest(error);
+            // the form stays, to be sent again
+            form.querySelectorAll('.adminlte4-request-failed').forEach((alert) => alert.remove());
+            form.prepend(failure());
+            form.querySelectorAll('button').forEach((button) => {
+                button.disabled = false;
+            });
         }
-        this.modal.body.innerHTML = await response.text();
     }
 
     async created(objectId, objectName) {
@@ -197,8 +261,19 @@ export default class extends Controller {
             return;
         }
 
-        const response = await postForm(this.retrieveUrlValue, this.element.closest('form'));
-        const fresh = this.replaceContainer(await response.text());
+        let fresh;
+        try {
+            const response = await postForm(this.retrieveUrlValue, this.element.closest('form'));
+            if (!response.ok) {
+                throw new RequestError(`${response.status} ${response.statusText}`);
+            }
+            fresh = this.replaceContainer(await response.text());
+        } catch (error) {
+            failedRequest(error);
+            this.showFailure();
+
+            return;
+        }
         // select the new object before the controllers of the new markup connect
         fresh.querySelectorAll(`#${CSS.escape(this.fieldValue)} option, input[name^="${CSS.escape(this.inputName(fresh))}"]`).forEach((option) => {
             if (String(objectId) === option.value) {
@@ -226,6 +301,10 @@ export default class extends Controller {
 
     replaceContainer(html) {
         const fresh = htmlToElement(html);
+        // only the field's container, not e.g. the login page of an ended session
+        if (!fresh?.matches('[id^="field_container_"]')) {
+            throw new RequestError('The answer is no field container.');
+        }
         // keep files the user selected
         this.element.querySelectorAll('input[type="file"]').forEach((input) => {
             const twin = input.id ? fresh.querySelector(`#${CSS.escape(input.id)}`) : null;
@@ -242,6 +321,12 @@ export default class extends Controller {
         });
 
         return fresh;
+    }
+
+    /* an alert in the field's container that a request failed; the field stays as it was */
+    showFailure() {
+        this.element.querySelectorAll(':scope > .adminlte4-request-failed').forEach((alert) => alert.remove());
+        this.element.prepend(failure());
     }
 
     /* violations of a form sent from a modal (Sonata answers with JSON, the field names as property paths) */

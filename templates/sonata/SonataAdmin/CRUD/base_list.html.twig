@@ -1,6 +1,12 @@
 {#
     List page: the filters as a card above the table, the table in a card with batch actions, export and pager in its
     footer, the filter selection as a dropdown in the toolbar of the content header. Block names as in Sonata.
+
+    Filters with the option "adminlte4_position" "column" (or the theme option list.filter_position) show in a row
+    under the column headers instead (adminlte4_filter_placement(), resolved once below). The layouts render
+    list_table first, then list_filters_actions and list_filters: the table renders these filters, and the dropdown
+    and the panel both take the ones that are left (adminlte4_panel_filters()); a filter whose column the list does not render (e.g. a
+    project's own table_header) ends up in the panel and its dropdown as well.
 #}
 {% extends base_template %}
 
@@ -23,11 +29,18 @@
     {{ admin.isChild and admin.parent.subject ? 'title_edit'|trans({'%name%': admin.parent.toString(admin.parent.subject)|u.truncate(100, '...')}, 'SonataAdminBundle') : '' }}
 {% endblock %}
 
-{# outside the block, so overriding list_table alone does not break list_footer #}
+{# outside the blocks, so overriding one of them does not break the others #}
 {% set datagrid_has_results = admin.datagrid.results|length > 0 %}
+{# the filter form (list_filters), which the fields outside it name in their attribute "form" #}
+{% set filter_form_id = 'filter-form-' ~ admin.uniqid %}
+{# where the filters show, for the table, the dropdown and the panel #}
+{% set filter_placement = adminlte4_filter_placement(admin, app.request.isXmlHttpRequest) %}
 
 {% block list_table %}
     <div class="col-12">
+        {% if filter_placement.columns %}
+            {% form_theme form get_admin_template('filter', admin.code) %}
+        {% endif %}
         {% set batchactions = admin.batchactions %}
         {% set has_batch = admin.hasRoute('batch') and batchactions|length > 0 %}
         {% if has_batch %}
@@ -96,6 +109,26 @@
                                             {% endif %}
                                         {% endfor %}
                                     </tr>
+                                    {% if filter_placement.columns %}
+                                        {% block adminlte4_list_filter_row %}
+                                            {# a cell per column of the header row; Enter or a choice applies the filters
+                                               and each one clears itself, so the row has no buttons #}
+                                            <tr class="adminlte4-list-filters" {{ stimulus_controller('adminlte4-list-filter', {form: filter_form_id}) }} data-action="change->adminlte4-list-filter#change focusout->adminlte4-list-filter#leave keydown.enter->adminlte4-list-filter#enter">
+                                                {% for field_description in admin.list.getElements() %}
+                                                    {% if app.request.isXmlHttpRequest and (field_description.name == constant('Sonata\\AdminBundle\\Datagrid\\ListMapper::NAME_ACTIONS') or field_description.getOption('ajax_hidden') == true) %}
+                                                        {# not in the list of a modal, as in the header row #}
+                                                    {% else %}
+                                                        {% set column_filter = filter_placement.columns[field_description.name] ?? null %}
+                                                        <td>
+                                                            {% if column_filter and not form[column_filter.formName].children['value'].rendered %}
+                                                                {% include '@ByteworksSonataTheme/list_filter.html.twig' with {filter: column_filter} %}
+                                                            {% endif %}
+                                                        </td>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </tr>
+                                        {% endblock %}
+                                    {% endif %}
                                 </thead>
                             {% endblock %}
 
@@ -168,7 +201,9 @@
                                                 <div class="form-check mb-0">
                                                     <input type="checkbox" class="form-check-input" name="all_elements" id="{{ admin.uniqid }}_all_elements">
                                                     <label class="form-check-label" for="{{ admin.uniqid }}_all_elements">
-                                                        {{ 'all_elements'|trans({}, 'SonataAdminBundle') }} ({{ admin.datagrid.pager.countResults() }})
+                                                        {# Sonata's prefix ("at least") when the pager cannot count exactly (SimplePager); a pager
+                                                           before Sonata 4.46 has no isDeterministic() #}
+                                                        {{ 'all_elements'|trans({}, 'SonataAdminBundle') }} ({% if not (admin.datagrid.pager.isDeterministic ?? true) %}{{ 'list_results_count_prefix'|trans({}, 'SonataAdminBundle') }} {% endif %}{{ admin.datagrid.pager.countResults() }})
                                                     </label>
                                                 </div>
                                                 {# a menu like "export": each action is a submit button named "action", as Sonata's
@@ -241,7 +276,8 @@
 {% endblock %}
 
 {% block list_filters_actions %}
-    {% set displayableFilters = admin.datagrid.filters|filter(filter => filter.showFilter|default(filter.option('show_filter')) is not same as(false)) %}
+    {# the filters of the panel (the same as there); those under the column headers are always visible #}
+    {% set displayableFilters = adminlte4_panel_filters(admin, form, filter_placement)|filter(filter => filter.showFilter|default(filter.option('show_filter')) is not same as(false)) %}
     {%- if displayableFilters|length %}
         <div class="dropdown sonata-actions" id="filter-list-{{ admin.uniqid() }}" {{ stimulus_controller('sonata-filter-list', {}, {active: 'active'}, {'sonata-filter': '#filter-container-' ~ admin.uniqid()}) }}>
             <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle sonata-ba-action" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
@@ -276,19 +312,24 @@
 {% block list_filters %}
     {% if admin.datagrid.filters %}
         {% form_theme form get_admin_template('filter', admin.code) %}
+        {# The filters the list has not rendered under a column header (as in the dropdown of
+           list_filters_actions); shown as Sonata's Datagrid::hasDisplayableFilters() decides, for these filters only.
+           The form stays when none is left: the filters of the list belong to it. #}
+        {% set panel_filters = adminlte4_panel_filters(admin, form, filter_placement) %}
+        {% set panel_displayed = panel_filters|filter(filter => (filter.isActive() and filter.option('show_filter') is null) or filter.option('show_filter') is same as(true))|length > 0 %}
         <div class="col-12 sonata-filters-box" id="filter-container-{{ admin.uniqid() }}"
              {{ stimulus_controller('sonata-filter', {defaultValues: admin.defaultFilterParameters|json_encode}, {}, {'sonata-filter-list': '#filter-list-' ~ admin.uniqid()}) }}
-             {%- if not admin.datagrid.hasDisplayableFilters %} hidden{% endif %}>
+             {%- if not panel_displayed %} hidden{% endif %}>
             <div class="card card-outline card-secondary mb-3">
                 <div class="card-body">
-                    <form class="sonata-filter-form{{ admin.isChild and 1 == admin.datagrid.filters|length ? ' d-none' : '' }}"
+                    <form id="{{ filter_form_id }}" class="sonata-filter-form{{ admin.isChild and 1 == admin.datagrid.filters|length ? ' d-none' : '' }}"
                           action="{{ admin.generateUrl(action|default('list')) }}" method="GET" role="search"
                           {{ stimulus_target('sonata-filter', 'form') }} {{ stimulus_action('sonata-filter', 'prepareSubmit', 'submit') }}>
                         {{ form_errors(form) }}
                         <div class="row g-3">
                             <div class="col-lg-9">
                                 {% set withAdvancedFilter = false %}
-                                {% for filter in admin.datagrid.filters %}
+                                {% for filter in panel_filters %}
                                     {% set filterDisplayed = filter.isActive() or filter.showFilter|default(filter.option('show_filter')) is same as(true) %}
                                     {% set filterCanBeDisplayed = filter.option('show_filter') is not same as(false) %}
                                     <div class="row g-2 align-items-start mb-2 {% block sonata_list_filter_group_class %}{% endblock %}" id="filter-{{ admin.uniqid }}-{{ filter.name }}"

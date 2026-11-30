@@ -8,6 +8,9 @@
          failOnWarning="true"
          cacheDirectory=".phpunit.cache"
 >
+    <!-- symfony/runtime (require-dev, its plugin off) keeps FrameworkBundle from registering Symfony's error handler
+         when a kernel boots, as in an application. PHPUnit does not put its own over another one: the tests would
+         neither see the deprecations they expect nor fail on any other. -->
     <php>
         <ini name="error_reporting" value="-1"/>
         <server name="APP_ENV" value="test" force="true"/>

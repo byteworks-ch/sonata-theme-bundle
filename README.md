@@ -26,7 +26,8 @@ classes, block names, routes and AJAX contracts stay as they are.
 - **AdminLTE 4 and Bootstrap 5.3**: light and dark color mode with a toggle (light, dark, automatic from the operating
   system), fullscreen toggle, collapsible sidebar with an icon bar.
 - **No jQuery, no inline scripts, no inline event handlers.** All behavior hangs on data attributes and Stimulus
-  controllers; a strict Content Security Policy is possible.
+  controllers; a strict Content Security Policy is possible. The theme's markup has no `style` attributes either; only
+  Sonata's field options `header_style` and `row_align` render them, if a project uses them.
 - **All templates of Sonata 4.x** ported, plus those of the companion bundles whose parts Sonata's interface renders:
   `doctrine-orm-admin-bundle`, `form-extensions` (date picker), `twig-extensions` (flash messages), `block-bundle`
   (dashboard).
@@ -35,6 +36,8 @@ classes, block names, routes and AJAX contracts stay as they are.
   history with revision compare, preview mode, global search.
 - **Tom Select instead of Select2:** reads Sonata's `data-sonata-select2-*` attributes; the dropdown is attached to
   the body, so scrolling tables do not cut it off.
+- **Filters under the column headers**, per filter or for all, besides Sonata's filter panel; options in the admin
+  class that Sonata ignores without the theme.
 - **Skins:** the color sets of AdminLTE's documentation (29 presets) on AdminLTE's color palette, custom skins and
   custom colors, also with a value per color mode, without a Sass build of your own.
 - **A calm look** on Bootstrap's and AdminLTE's variables: neutral grays, anthracite in the dark color mode, tables
@@ -53,6 +56,7 @@ classes, block names, routes and AJAX contracts stay as they are.
 | `sonata-project/doctrine-orm-admin-bundle` | optional; the theme covers its templates as well |
 
 The built assets ship with the bundle (`public/`); a project needs neither Node nor a build of its own for the theme.
+The changes of each release, with deprecations and what to adapt, are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 
@@ -91,7 +95,9 @@ composer require byteworks/sonata-theme-bundle
 
 The bundle sets Sonata's `assets.stylesheets` and `assets.javascripts` to its own files and removes the stylesheet of
 the configured AdminLTE 2 skin. With `extra_stylesheets` and `extra_javascripts` a project adds its own files as
-usual.
+usual. Lists of a project's own in `assets.stylesheets` or `assets.javascripts` are added to the theme's (Symfony merges
+them), they do not replace them; Sonata's own `app.css` and `app.js` stay out even if a project's configuration still
+names them. To replace a file of the theme, a project removes it with `remove_stylesheets` or `remove_javascripts`.
 
 ## Configuration
 
@@ -112,7 +118,7 @@ byteworks_sonata_theme:
         default: auto            # light | dark | auto (follows the operating system), until the user switches
         toggle: true             # color mode toggle in the header
 
-    sidebar:
+    sidebar:                     # beside the page from Bootstrap's breakpoint lg on, below it over the page
         mini: true               # collapsed as an icon bar instead of hidden
         collapsed: false         # collapsed on the first visit
 
@@ -134,6 +140,9 @@ byteworks_sonata_theme:
 
     select:
         enabled: ~               # Tom Select for select boxes; null follows sonata_admin.options.use_select2
+
+    list:
+        filter_position: panel   # panel | column (under the column of the filter's name)
 ```
 
 Invalid values (an unknown skin or color, an invalid hex value, a skin from the other palette) stop the application
@@ -142,9 +151,10 @@ from starting, with a message that lists the valid values.
 ### Logo and brand
 
 If a logo variant is missing, `dark` falls back to `light`, `mini_*` to the corresponding full variant, all of them to
-Sonata's `title_logo`. Sonata's `logo_content` (`text`, `icon`, `all`) still decides whether text, image or both are
-shown. The variant follows the color mode of the sidebar, not of the page: a dark sidebar shows the dark logo in the
-light color mode as well.
+Sonata's `title_logo`; a missing `text` falls back to Sonata's `title` (an empty value counts as missing). Sonata's
+`logo_content` (`text`, `icon`, `all`) still decides whether text, image or both are shown; the text stays the logo's
+alternative text. The variant follows the color mode of the sidebar, not of the page: a dark sidebar shows the dark
+logo in the light color mode as well.
 
 ### Breadcrumb
 
@@ -263,8 +273,17 @@ The bundle's built CSS sets a calm look, almost entirely through Bootstrap's and
 | A narrow icon bar (3.6rem), icons that stay in place when the sidebar opens | `$adminlte4-sidebar-link-padding-x`, `$lte-sidebar-mini-width` |
 
 A project with its own build sets other values before importing the theme's stylesheet and loads the result instead
-of `app.css` (through `sonata_admin.assets.stylesheets`). Without a build of its own, a project changes colors through
-skins and `colors`, not through CSS overrides.
+of `app.css`:
+
+```yaml
+sonata_admin:
+    assets:
+        remove_stylesheets: ['bundles/byteworkssonatatheme/app.css']
+        extra_stylesheets: ['build/admin.css']
+```
+
+A list in `assets.stylesheets` would be added to the theme's files and load both builds. Without a build of its own, a
+project changes colors through skins and `colors`, not through CSS overrides.
 
 ## Customizing in a project
 
@@ -295,7 +314,10 @@ Sonata's block names stay (`sonata_nav`, `sonata_top_nav_menu`, `sonata_top_nav_
 `adminlte4_fullscreen_toggle` and `adminlte4_color_mode_toggle`.
 
 A project's templates in `templates/bundles/SonataAdminBundle/` still take precedence over the theme's. That is
-intended, but means: each such override must be moved to Bootstrap 5 or removed.
+intended, but means: each such override must be moved to Bootstrap 5 or removed. An override that changes only some
+blocks extends the theme's version under the theme's namespace, e.g.
+`{% extends '@ByteworksSonataTheme/sonata/SonataAdmin/CRUD/base_list.html.twig' %}`; `@!SonataAdmin/…` is Sonata's
+original with Bootstrap 3 markup.
 
 ### Icons of menu items
 
@@ -318,6 +340,15 @@ services:
 
 - The values are those of the group icons: CSS classes or HTML (`'<i class="fas fa-photo-film"></i>'`).
 - Up to version 1.0.6 the theme had the option `sidebar.icons` for this. It is gone; move its icons to `item_icon`.
+
+### Nested groups
+
+Sonata's menu has two levels, groups and their items. A project that wants a third one (a section of groups, e.g.
+"Data" with a group per module) rebuilds the menu in a listener on Sonata's sidebar event
+(`Sonata\AdminBundle\Event\ConfigureMenuEvent::SIDEBAR`): it moves the group items under a new item. The theme renders
+any depth: a nested group is indented below its group and spaced like a group of the top level (without a band of its
+own), opens by itself when it contains the current page and remembers whether the user opened or closed it, like the
+groups of the top level (keyed by the path of names, e.g. `data/course`).
 
 ### Sidebar footer
 
@@ -428,12 +459,77 @@ occur before Twig can render (e.g. while the container is built) still get Symfo
   The cell takes a share of the table's width and shows what fits into it: CSS variable `--adminlte4-clamp-width`
   (default 40%), set on the table or a parent.
 
+### Filters in the list
+
+Besides Sonata's filter panel, a filter can show in a row under the column headers, in the cell of its column. The
+admin class chooses with two options of the filter, which Sonata passes on to the filter and
+ignores without the theme (the filter then stays in the panel):
+
+```php
+use Byteworks\SonataThemeBundle\Datagrid\FilterPosition;
+
+protected function configureDatagridFilters(DatagridMapper $filter): void
+{
+    $filter
+        // under the column "title"
+        ->add('title', null, [FilterPosition::OPTION => FilterPosition::Column])
+        // under a column of another name
+        ->add('author.name', null, [FilterPosition::OPTION => FilterPosition::Column, FilterPosition::COLUMN_OPTION => 'author'])
+        // in the panel, as before
+        ->add('withPosts', CallbackFilter::class, [/* … */]);
+}
+```
+
+- `adminlte4_position` (`FilterPosition::OPTION`): `FilterPosition::Panel` or `::Column`. The default is the theme
+  option `list.filter_position` (`panel`). With `column` as the default, every filter with a column of its name moves
+  under it and the others stay in the panel; a filter with the position `panel` stays there in any case. Another value
+  stops the list with an error. The position `toolbar` of version 1.2 (a bar above the list) is gone: such a filter,
+  with `FilterPosition::Toolbar` or the value `toolbar`, and the theme option with this value, means the panel, with a
+  deprecation.
+- `adminlte4_column` (`FilterPosition::COLUMN_OPTION`): the column under which the filter shows, by default the one of
+  its name.
+- Plain strings work as well: `['adminlte4_position' => 'column', 'adminlte4_column' => 'author']`. They keep the admin
+  class free of the theme's classes, for a class that has to run without the theme's package.
+- The prefix keeps the options apart from those of a project's filter classes (Sonata's filter options are shared).
+  Version 1.2 called them `position` and `column`: these names still count, with a deprecation, as long as their value
+  is a position and a column of the list and the filter's class does not declare such an option itself (in
+  `getDefaultOptions()`).
+- **The panel and its filter dropdown stay** for the filters that are left in it (e.g. virtual filters, or ones that
+  should not be under a column), as Sonata shows them; the dropdown goes only when no filter is left. A filter also
+  stays in the panel without a column of the name (e.g. a column only some roles see), with `show_filter: false` and
+  in the list of a modal (association fields).
+- **Applying:** there is no filter button and no reset button. A choice in a select box applies the filters at once,
+  also one of several values (Tom Select) or of an autocomplete; a changed text or date field applies when it is left,
+  or with Enter. A boolean filter keeps Sonata's select box (yes, no or both; a checkbox could not choose "no"). An
+  active filter has a border in the primary color and a button over the end of its field that clears it; in a select box
+  it takes the place of the arrow, so a field shows one of them. Chosen tags keep their own buttons that remove one of
+  them, while Tom Select's clear button is hidden. Under a column header, Tom Select has a fixed width and fills the
+  column, so the columns keep their widths when a filter is set or a value chosen. Each filter clears itself; the panel
+  keeps Sonata's button that resets all of them.
+- **Kept:** the sort order, the page size and the operator of a filter (as chosen in the panel or given in the URL;
+  the row shows the value field only). The filters stay on the other pages of the list, as Sonata's pager links carry
+  them; a changed filter starts again on the first page.
+- The fields belong to Sonata's filter form through the HTML attribute `form` (the table sits in the batch form, and
+  forms cannot be nested). The list renders them before the panel, which takes the filters that are left, as its
+  dropdown does; a project that overrides `table_header` without the theme's block `adminlte4_list_filter_row` gets
+  these filters back in the panel and its dropdown. Stimulus controller `adminlte4-list-filter`.
+
 ### Twig
 
 - Global `adminlte4`: the options, plus the resolved skin (`adminlte4.skin.header.class`,
-  `adminlte4.skin.sidebar.theme`, `adminlte4.skin.primary` …).
-- Filters `adminlte4_card_class` (Sonata's `box_class` to card classes) and `adminlte4_color` (an AdminLTE 2 color name
-  to a Bootstrap 5 color, e.g. `aqua` to `info`).
+  `adminlte4.skin.sidebar.theme`, `adminlte4.skin.primary` …) and values resolved from the options:
+  `adminlte4.select.enhanced` (whether select boxes get Tom Select: `select.enabled`, else Sonata's `use_select2`),
+  `adminlte4.brand.name` (`brand.text`, else Sonata's `title`) and `adminlte4.brand.logos` (the variants `light`,
+  `dark`, `mini_light`, `mini_dark`, each with its fallback; see [Logo and brand](#logo-and-brand)).
+- Filters `adminlte4_card_class` (Sonata's `box_class` to card classes), `adminlte4_color` (an AdminLTE 2 color name
+  to a Bootstrap 5 color, e.g. `aqua` to `info`) and `adminlte4_class` (Bootstrap 3 utility classes to Bootstrap 5
+  ones, e.g. `hidden` to `d-none`, `col-xs-6` to `col-6`; the theme applies it to the column class of form and show
+  groups).
+- Function `adminlte4_filter_placement(admin, modal)`: where the list shows the filters of an admin (`columns`: column
+  name to filter, `panel`; `toolbar`, the bar of 1.2, stays empty until 2.0), see
+  [Filters in the list](#filters-in-the-list); `adminlte4_panel_filters(admin, form, placement)`: the filters of
+  Sonata's panel and its dropdown (those placed there, and those of a column the list has not rendered), for the
+  placement of `adminlte4_filter_placement()`.
 
 ## JavaScript
 
@@ -448,12 +544,16 @@ Besides `app.js`, the theme loads `head.js`, a few lines that run blocking in `<
 the color mode (a dark page does not flash white) and keep the collapsed sidebar open when one of its links was clicked
 while it was open on hover (otherwise the next page shows it collapsed and opens it again a moment later; the first
 pointer movement hands over to hovering again). A project that replaces the layout templates loads it the same way; up
-to version 1.0.3 it was called `color-mode.js`.
+to version 1.0.3 it was called `color-mode.js`. Such a layout also renders Sonata's meta tags `sonata-config` and
+`sonata-translations` with the theme's texts for its scripts, as the theme's layouts do:
+`{{ include('@ByteworksSonataTheme/sonata_meta.html.twig') }}` in `<head>`. `sonata-confirm-exit` reads them and does
+not load without them (with an error in the console); the other controllers load regardless, with English texts.
 
 Registered controllers: `sonata-association`, `sonata-autocomplete`, `sonata-batch`, `sonata-choice-field-mask`,
 `sonata-collection`, `sonata-confirm-exit`, `sonata-edit`, `sonata-filter`, `sonata-filter-list`,
 `sonata-inline-edit`, `sonata-per-page`, `sonata-readmore`, `sonata-revision`, `sonata-select`, `sonata-sortable`,
-`adminlte4-back`, `adminlte4-color-mode`, `adminlte4-sidebar`, `adminlte4-sidebar-menu`, `adminlte4-clamp`.
+`adminlte4-back`, `adminlte4-color-mode`, `adminlte4-sidebar`, `adminlte4-sidebar-menu`, `adminlte4-clamp`,
+`adminlte4-list-filter`.
 
 `assets/package.json` and `assets/controllers.json` describe these controllers for tools, such as the Symfony language
 tools (`symfony lsp:check`) and IDEs, so `stimulus_controller('adminlte4-clamp')` in a project's template counts as
@@ -461,8 +561,16 @@ known. They only describe: the theme's script registers the controllers, not the
 package (no Composer keyword `symfony-ux`), so Symfony Flex does not add the controllers to the project's
 `package.json` or `controllers.json`. A test compares both files with the registrations in `assets/js/app.js`.
 
-Events (as DOM events, not jQuery events): `sonata-admin-append-form-element` (a collection or inline form was
-reloaded), `sonata-collection-item-added`, `sonata-collection-item-deleted`, `sonata-autocomplete:created`.
+Events, as DOM events (not jQuery events) that bubble:
+
+| Event | Target, `detail` | When |
+|---|---|---|
+| `sonata-admin-append-form-element` | the new item (`detail.item`) of a collection, or the field container of an association | an item was added to a collection, an inline form or association field was rendered anew |
+| `sonata-collection-item-added`, `sonata-collection-item-deleted`, `sonata-collection-item-deleted-successful` | the collection (`detail.item`) | Sonata's collection: an item was added, is about to be removed, was removed |
+| `sonata.add_element` | the field container of an association | the field was rendered anew (Sonata's older name) |
+| `sonata-autocomplete:options` | the autocomplete (`detail.options`, `detail.params`) | before Tom Select starts on it, synchronously while its controller connects: a listener changes Tom Select's options and the parameters of the requests |
+| `sonata-autocomplete:created` | the autocomplete's select box (`detail.id`, `detail.label`) | an object was created in the modal of its "add" button; the autocomplete selects it |
+
 AdminLTE's own events (e.g. `expand.lte.treeview`) contain dots; Stimulus cannot use them as action names, they need
 `addEventListener`.
 
@@ -490,7 +598,9 @@ order: install, click through all pages, search for Bootstrap 3 markup, JavaScri
     is the option `sidebar.mini`.
 - **Overrides in `templates/bundles/SonataAdminBundle/`:** they win against the theme. Many become unnecessary with
   the theme (e.g. column widths in inline tables, now `data-col-width`). Overrides in a wrong directory (e.g. one level
-  too deep) never applied anyway; `bin/console debug:twig` shows which file is used.
+  too deep) never applied anyway; `bin/console debug:twig` shows which file is used. One that extends
+  `@!SonataAdmin/…` to change a block gets Sonata's Bootstrap 3 original; it extends
+  `@ByteworksSonataTheme/sonata/SonataAdmin/…` instead (see [Extending the layout](#extending-the-layout)).
 - **Login and two-factor pages:** move them to the theme's login layout; glyphicons, `has-feedback`, `col-xs-*`,
   `btn-block` and `div.checkbox` go away.
 - **Field templates, form themes and pages of your own:** replace Bootstrap 3 and AdminLTE 2 classes:
@@ -547,6 +657,11 @@ order: install, click through all pages, search for Bootstrap 3 markup, JavaScri
   `[id^="sonata-ba-field-container-"]` instead of `.form-group`.
 - **Tom Select's dropdowns** are attached to the body, not to the field; code or tests that look for `.ts-dropdown`
   inside the field do not find them there.
+- **Blocks of Sonata's templates that carried JavaScript are gone**, so overrides of them have no effect:
+  `batch_javascript` (the batch actions are the controller `sonata-batch`), and the autocomplete's
+  `sonata_type_model_autocomplete_ajax_request_parameters`, `sonata_type_model_autocomplete_dropdown_item_format`,
+  `sonata_type_model_autocomplete_selection_format` and `sonata_type_model_autocomplete_select2_options_js`: their
+  replacement is the event `sonata-autocomplete:options` (see [JavaScript](#javascript)).
 - **Your own build** (e.g. Webpack Encore): do not bundle Bootstrap or jQuery; use `window.bootstrap`.
 
 ### 5. Styles
@@ -606,6 +721,8 @@ order: install, click through all pages, search for Bootstrap 3 markup, JavaScri
 composer install
 npm install
 npm run build            # builds public/ (app.css, app.js, colors.css, colors-v3.css, head.js)
+npm run lint             # ESLint over the theme's scripts and the tooling (eslint.config.mjs)
+npm run test:js          # unit tests of the scripts' helpers (tests/js, node:test)
 vendor/bin/phpunit       # unit and functional tests against the test app
 vendor/bin/phpstan analyse  # static analysis of src/ at level 10
 bin/sync-reference --check  # did Sonata change a template the theme replaces? (see below)
@@ -636,9 +753,10 @@ The built assets are committed, so `composer require` works without Node.
 
 The GitLab pipeline checks composer.json, the code style (PHP CS Fixer) and the Twig, YAML and container of the test
 app, analyses `src/` with PHPStan, runs the tests with the newest and with the lowest versions composer.json allows,
-compares Sonata's templates with `reference/` (blocking), checks that `public/` is the build of `assets/` and scans
-the JavaScript libraries shipped there with Trivy. A daily scheduled pipeline runs the same against new upstream releases. The Composer
-package is published for tags only.
+compares Sonata's templates with `reference/` (blocking), lints the scripts with ESLint, checks that `public/` is the
+build of `assets/`, runs the browser tests in Playwright's image and scans the JavaScript libraries shipped in
+`public/` with Trivy. A daily scheduled pipeline runs the same against new upstream releases. The Composer package is
+published for tags only.
 
 ## License
 

@@ -8,6 +8,8 @@ namespace Byteworks\SonataThemeBundle\Skin;
  * Resolves the configured skin (a preset or an own skin) into what the layouts render: classes and data-bs-theme of
  * header and sidebar, data-lte-primary of the page, and the version of the own colors' stylesheet. Every name is
  * checked against the colors that are loaded; a wrong one fails when the container is built.
+ *
+ * @internal
  */
 final class SkinResolver
 {

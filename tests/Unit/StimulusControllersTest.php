@@ -64,7 +64,7 @@ final class StimulusControllersTest extends TestCase
             $sources[$class] = 'js/'.$path.'.js';
         }
 
-        preg_match_all("~application\\.register\\('([^']+)', (\\w+)\\);~", $script, $registrations, \PREG_SET_ORDER);
+        preg_match_all("~^register\\('([^']+)', (\\w+)\\);~m", $script, $registrations, \PREG_SET_ORDER);
         $controllers = [];
         foreach ($registrations as [, $name, $class]) {
             self::assertArrayHasKey($class, $sources, \sprintf('No import of %s in app.js.', $class));

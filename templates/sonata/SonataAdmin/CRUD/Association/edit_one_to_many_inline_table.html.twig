@@ -1,8 +1,10 @@
 {#
     Inline collection as a table. With the option "sortable", the cell of the position field shows a handle instead
-    of the field (Stimulus controller "sonata-sortable" on the field). A field can set its column width with the attribute "data-col-width" (e.g. "22%" or
-    "12rem"); if a field of the first row does, the table gets a <colgroup> and a fixed layout, and the fields fill
-    their columns. Without widths, the table sizes its columns itself.
+    of the field (Stimulus controller "sonata-sortable" on the field). A field can set its column width with the
+    attribute "data-col-width" (e.g. "22%" or "12rem"); if a field of the first row does, the table gets a <colgroup>
+    and a fixed layout, and the fields fill their columns. Without widths, the table sizes its columns itself. The
+    Stimulus controller "sonata-association" sets the widths: an attribute "style" would need a CSP that allows inline
+    styles.
 #}
 {% set _sortable = sonata_admin.edit == 'inline' ? sonata_admin.field_description.option('sortable', false) : false %}
 {% set _first_row = form.children|first %}
@@ -16,7 +18,7 @@
                         <col class="sonata-inline-table-delete-col">
                     {% else %}
                         {% set _width = nested_field.vars.attr['data-col-width']|default(null) %}
-                        <col{% if _width %} style="width: {{ _width }}"{% endif %}>
+                        <col{% if _width %} data-width="{{ _width }}"{% endif %}>
                     {% endif %}
                 {% endfor %}
             </colgroup>

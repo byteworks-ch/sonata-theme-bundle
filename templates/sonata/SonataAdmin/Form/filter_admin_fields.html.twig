@@ -5,7 +5,7 @@
 {% extends 'bootstrap_5_layout.html.twig' %}
 
 {%- block choice_widget_collapsed -%}
-    {%- set _enhance = adminlte4.select.enabled ?? (sonata_config is defined and sonata_config.getOption('use_select2')) -%}
+    {%- set _enhance = adminlte4.select.enhanced -%}
     {%- if _enhance and multiple and (attr['data-sonata-select2'] is not defined or attr['data-sonata-select2'] not in [false, 'false']) -%}
         {%- set attr = attr|merge({'data-controller': (attr['data-controller']|default('') ~ ' sonata-select')|trim}) -%}
     {%- endif -%}

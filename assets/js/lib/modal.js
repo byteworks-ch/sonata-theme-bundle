@@ -1,4 +1,5 @@
 import { Modal } from 'bootstrap';
+import label from './label';
 
 /* Bootstrap's z-index of modals; stacked modals go up in steps, each with its own backdrop below it. */
 const BASE_Z_INDEX = 1055;
@@ -8,7 +9,7 @@ const STEP = 20;
  * A Bootstrap modal created on demand at the end of <body>: outside any form, so its content may contain a form.
  * Modals can be stacked (e.g. a list modal opened from a form in a modal); the element is removed once hidden.
  */
-export function createModal({ title = '', closeLabel = 'Close' } = {}) {
+export function createModal({ title = '', closeLabel = label('ADMINLTE4_CLOSE', 'Close') } = {}) {
     const level = document.querySelectorAll('.adminlte4-modal.show').length;
     const element = document.createElement('div');
     element.className = 'modal fade adminlte4-modal';
@@ -47,11 +48,21 @@ export function createModal({ title = '', closeLabel = 'Close' } = {}) {
     };
 }
 
-export function spinner(label) {
+/* An alert that a request failed (lib/http.js), in the text of the layout's meta tag. */
+export function failure() {
+    const alert = document.createElement('div');
+    alert.className = 'alert alert-danger adminlte4-request-failed mb-2';
+    alert.setAttribute('role', 'alert');
+    alert.textContent = label('ADMINLTE4_REQUEST_FAILED', 'The request failed. Please try again.');
+
+    return alert;
+}
+
+export function spinner(text) {
     const wrapper = document.createElement('div');
     wrapper.className = 'd-flex align-items-center gap-2 text-body-secondary';
     wrapper.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span></span>';
-    wrapper.lastElementChild.textContent = label;
+    wrapper.lastElementChild.textContent = text;
 
     return wrapper;
 }

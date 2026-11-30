@@ -90,6 +90,33 @@
     opacity: .75;
 }
 
+// Nested groups (a group inside a group, e.g. a section of modules with their admins, built by a listener on Sonata's
+// sidebar event): indented below their group and spaced like the groups of the top level, without a band of their
+// own. The space to the next entry sits on the group itself, so it holds open or closed; inside, there is space above
+// the first entry and none below the last. The last nested group of a group ends the band like its last entry.
+// Collapsed to the icon bar, the icons stay in one column.
+.app-sidebar .sidebar-menu .nav-treeview > .nav-item[data-adminlte4-group] {
+    margin-bottom: .2rem;
+
+    > .nav-link,
+    > .nav-treeview > .nav-item:last-child > .nav-link {
+        margin-bottom: 0;
+    }
+
+    > .nav-treeview {
+        padding-top: .2rem;
+        padding-left: .75rem;
+    }
+}
+
+.app-sidebar .sidebar-menu > .nav-item[data-adminlte4-group] > .nav-treeview > .nav-item[data-adminlte4-group]:last-child {
+    margin-bottom: 0;
+}
+
+:where(html:not(.adminlte4-sidebar-hold)) .sidebar-mini.sidebar-collapse .app-sidebar:not(:hover) .sidebar-menu .nav-treeview .nav-treeview {
+    padding-left: 0;
+}
+
 // A menu entry keeps the focus of a click. AdminLTE shows focus like hover, so a group clicked open and closed again
 // stayed highlighted until something else got the focus. The focus shows for the keyboard only (focus-visible).
 .app-sidebar .sidebar-menu .nav-link:focus:not(:focus-visible):not(:hover):not(.active) {
@@ -262,9 +289,11 @@
     }
 }
 
-// "Add new" menu of the header: dashboard groups in columns.
+// "Add new" menu of the header: dashboard groups in columns, one per column element (no count in a style attribute,
+// which a strict CSP would block).
 .dropdown-menu.adminlte4-dropdown-add {
-    grid-template-columns: repeat(var(--adminlte4-columns, 1), minmax(11rem, auto));
+    grid-auto-columns: minmax(11rem, auto);
+    grid-auto-flow: column;
 
     &.show {
         display: grid;
@@ -275,7 +304,7 @@
     }
 
     @media (max-width: 575.98px) {
-        grid-template-columns: minmax(11rem, auto);
+        grid-auto-flow: row;
     }
 }
 
@@ -484,6 +513,140 @@
 .adminlte4-clamp.is-clamped.is-clamped-up:is(:hover, :focus-within) > .adminlte4-clamp-content {
     top: auto;
     bottom: calc(var(--adminlte4-clamp-bottom) - .375rem);
+}
+
+// Filters outside the filter panel (option "adminlte4_position" of a filter): a row under the column headers. The
+// fields in the small size, so the row stays low; an active filter has a border in the primary color and a button that
+// clears it. The button lies over the end of the field, in a select box in the place of its arrow (a field
+// shows one of them), and the field's padding keeps room for it also without a filter: the table spreads its width by
+// the fields' own widths, so a column keeps its width when a filter is set.
+.adminlte4-list-filters > td {
+    padding-top: .375rem;
+    padding-bottom: .375rem;
+    font-weight: 400;
+    vertical-align: top;
+    background-color: var(--bs-tertiary-bg);
+    // a field of its own size would widen the column; it takes the column's width, at least this much
+    --adminlte4-list-filter-min-width: 7rem;
+
+    // Tom Select is as wide as its chosen values, so a choice would change the widths of all columns: its own width
+    // is fixed here (the percentage of min-width does not count for the column's width), and it fills the column
+    .ts-wrapper {
+        width: var(--adminlte4-list-filter-min-width);
+        min-width: 100%;
+    }
+
+    // Tom Select's search input is at least 7rem wide: next to chosen tags it would take a line of its own
+    .ts-control > input {
+        min-width: 3rem;
+    }
+}
+
+.adminlte4-list-filter {
+    display: flex;
+    gap: .25rem;
+    align-items: center;
+
+    .form-control {
+        @extend .form-control-sm;
+        padding-right: 1.75rem;
+    }
+
+    .form-select {
+        @extend .form-select-sm;
+    }
+
+    // Tom Select as high as the other fields (Bootstrap's small size): its wrapper has the min-height of a field of the
+    // normal size, and chosen tags have margins and padding that make their line higher. One line of tags fits, more
+    // lines make the field higher. Tom Select's padding on the right (with !important) is the room of its clear button
+    // plus its arrow: the room of an arrow only, as in a select box, also for the autocomplete of several values (it has
+    // no arrow). Tom Select's clear button would be a second one on hover.
+    .ts-wrapper {
+        --ts-pr-clear-button: 0px;
+        --ts-pr-caret: 2.25rem;
+        min-height: calc(1.5em + .5rem + calc(var(--bs-border-width) * 2));
+        font-size: $font-size-sm;
+    }
+
+    .ts-wrapper .clear-button {
+        display: none;
+    }
+
+    .ts-wrapper .ts-control {
+        padding-top: .25rem;
+        padding-bottom: .25rem;
+        font-size: $font-size-sm;
+    }
+
+    .ts-wrapper.multi.has-items .ts-control {
+        padding-top: calc(.25rem - 1px);
+        padding-bottom: calc(.25rem - 1px);
+    }
+
+    .ts-wrapper.multi .ts-control > div {
+        margin: 1px 3px 1px 0;
+        padding: 0 5px;
+    }
+
+    // A single choice stays on its line, the value cut: the search input next to it takes no room without the focus,
+    // with the focus the room after the value, at least a little. (The autocomplete shows the input also next to a
+    // chosen value, and Tom Select wraps its line.)
+    .ts-wrapper.single .ts-control {
+        flex-wrap: nowrap;
+
+        > .item {
+            flex: 0 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        > input {
+            flex: 1 1 0;
+            min-width: 3rem;
+        }
+    }
+
+    .ts-wrapper.single.has-items:not(.focus) .ts-control > input {
+        flex: 0 0 0;
+        min-width: 0;
+    }
+
+    &.is-active :is(.form-control, .form-select, .ts-control) {
+        border-color: var(--bs-primary);
+    }
+
+    // the arrow of a select box gives way to the button that clears the filter (Tom Select draws the arrow of a single
+    // choice on its control, of a select box with the class "form-select" on its wrapper)
+    &.is-active .form-select,
+    &.is-active .ts-wrapper.single .ts-control {
+        background-image: none;
+    }
+}
+
+.adminlte4-list-filter-field {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: var(--adminlte4-list-filter-min-width);
+}
+
+.adminlte4-list-filter-clear {
+    position: absolute;
+    top: 50%;
+    right: .25rem;
+    z-index: 3;
+    padding: 0 .25rem;
+    line-height: 1;
+    color: var(--bs-secondary-color);
+    transform: translateY(-50%);
+
+    // in the place of the arrow of a select box, also of Tom Select's (an autocomplete has its select box further
+    // inside)
+    .form-select ~ &,
+    .adminlte4-list-filter-field:has(.ts-wrapper) > & {
+        right: .625rem;
+    }
 }
 
 // Page title and toolbar of the content header.

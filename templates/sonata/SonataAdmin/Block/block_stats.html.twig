@@ -8,7 +8,6 @@
 
 {% block block %}
     {% set _color = settings.color|adminlte4_color %}
-    {% set _link = _color in ['warning', 'info', 'light'] ? 'link-dark' : 'link-light' %}
     <div class="small-box text-bg-{{ _color }}">
         <div class="inner">
             <h3>{{ pager.countResults() }}</h3>
@@ -25,7 +24,7 @@
         {% elseif settings.icon %}
             {{ (settings.icon ~ ' small-box-icon')|parse_icon }}
         {% endif %}
-        <a href="{{ admin.generateUrl('list', {filter: settings.filters}) }}" class="small-box-footer {{ _link }} link-underline-opacity-0 link-underline-opacity-50-hover">
+        <a href="{{ admin.generateUrl('list', {filter: settings.filters}) }}" class="small-box-footer">
             {{ 'stats_view_more'|trans({}, 'SonataAdminBundle') }} <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
         </a>
     </div>

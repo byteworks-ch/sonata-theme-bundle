@@ -8,6 +8,8 @@ namespace Byteworks\SonataThemeBundle\Skin;
  * The color names a skin can use, with the color of text on them: Bootstrap's theme colors, the colors of the loaded
  * AdminLTE palette and the application's own colors. The values follow AdminLTE's sources (src/scss/colors and
  * adminlte-colors-v3.scss of admin-lte 4.10).
+ *
+ * @internal
  */
 final class ColorCatalog
 {
@@ -151,15 +153,5 @@ final class ColorCatalog
     public function names(): array
     {
         return array_keys($this->texts);
-    }
-
-    /**
-     * The names of a palette's colors, for a palette that is not loaded.
-     *
-     * @return list<string>
-     */
-    public static function paletteColors(string $palette): array
-    {
-        return array_keys(self::PALETTES[$palette] ?? []);
     }
 }

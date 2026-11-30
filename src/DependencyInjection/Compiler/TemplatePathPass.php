@@ -14,7 +14,10 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
  * directory (templates/bundles/<Bundle>/), the bundle's own directory; then the same bundle directory once more as
  * "!<Namespace>". The theme's directory goes right before the bundle's own directory, so "@SonataAdmin/x" finds the
  * theme's template unless the application overrides it, and "@!SonataAdmin/x" still finds Sonata's original.
- * Namespaces of bundles that are not installed are skipped.
+ * Namespaces of bundles that are not installed are skipped. For an installed bundle without such a path (TwigBundle
+ * registered it differently), the pass fails: the theme would not apply, without any other sign.
+ *
+ * @internal
  */
 final class TemplatePathPass implements CompilerPassInterface
 {
@@ -48,6 +51,11 @@ final class TemplatePathPass implements CompilerPassInterface
             }
 
             if (null === $bundleDirectoryCall) {
+                $bundles = $container->hasParameter('kernel.bundles') ? $container->getParameter('kernel.bundles') : [];
+                if (\is_array($bundles) && isset($bundles[$namespace . 'Bundle'])) {
+                    throw new \LogicException(\sprintf('The theme cannot put its templates before those of %sBundle: TwigBundle registered no path of the namespace "@%s" (a version of TwigBundle the theme does not know?).', $namespace, $namespace));
+                }
+
                 continue;
             }
 

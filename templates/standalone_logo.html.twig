@@ -1,10 +1,11 @@
 {#
-    The logo of the pages outside the admin (login, two-factor, errors): option brand.logo, the variant for the color
-    mode of the page, or the title; links to brand.url or the dashboard.
+    The logo of the pages outside the admin (login, two-factor, errors): option brand.logo (resolved in
+    adminlte4.brand.logos), the variant for the color mode of the page, or the title; links to brand.url or the
+    dashboard.
 #}
-{% set _text = adminlte4.brand.text ?? sonata_config.title %}
-{% set _light = adminlte4.brand.logo.light ?? sonata_config.logo %}
-{% set _dark = adminlte4.brand.logo.dark ?? _light %}
+{% set _text = adminlte4.brand.name %}
+{% set _light = adminlte4.brand.logos.light %}
+{% set _dark = adminlte4.brand.logos.dark %}
 <a href="{{ adminlte4.brand.url ?? path('sonata_admin_dashboard') }}" class="adminlte4-login-logo link-body-emphasis link-underline-opacity-0">
     {% if sonata_config.getOption('logo_content') in ['icon', 'all'] and _light %}
         {% if _light == _dark %}

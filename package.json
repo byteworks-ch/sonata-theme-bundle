@@ -6,6 +6,8 @@
         "build": "encore production",
         "dev": "encore dev",
         "watch": "encore dev --watch",
+        "lint": "eslint",
+        "test:js": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON 'tests/js/*.test.mjs'",
         "test": "playwright test",
         "screenshots": "node bin/screenshots.mjs"
     },
@@ -21,8 +23,11 @@
         "tom-select": "2.7.0"
     },
     "devDependencies": {
+        "@eslint/js": "10.0.1",
         "@playwright/test": "1.64.1",
         "@symfony/webpack-encore": "7.2.1",
+        "eslint": "10.15.0",
+        "globals": "17.14.0",
         "postcss-loader": "8.2.1",
         "sass": "1.108.2",
         "sass-loader": "17.1.0",

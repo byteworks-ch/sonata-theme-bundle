@@ -1,5 +1,5 @@
 import { Controller } from '@hotwired/stimulus';
-import TomSelect from 'tom-select';
+import { createTomSelect, destroyTomSelect, tomSelectOptions } from '../lib/tom-select';
 
 /*
  * Autocomplete field (ModelAutocompleteType; Sonata used Select2 with AJAX): Tom Select loads the options from the
@@ -35,21 +35,16 @@ export default class extends Controller {
 
     connect() {
         const select = this.selectTarget;
+        // connected again after a move within the document (see disconnect()): Stimulus keeps this controller, and
+        // its Tom Select is still there
         if (select.tomselect) {
             return;
         }
 
         const controller = this;
         const label = (data, escape) => (this.safeLabelValue ? String(data.label) : escape(String(data.label)));
-        const plugins = { virtual_scroll: {} };
-        if (this.multipleValue) {
-            plugins.remove_button = { title: '' };
-        } else if (this.allowClearValue) {
-            plugins.clear_button = { title: '' };
-        }
-
         const options = {
-            plugins,
+            ...tomSelectOptions(select, { multiple: this.multipleValue, allowClear: this.allowClearValue, plugins: { virtual_scroll: {} } }),
             valueField: 'id',
             labelField: 'label',
             searchField: [],
@@ -57,14 +52,10 @@ export default class extends Controller {
             score: () => () => 1,
             highlight: !this.safeLabelValue,
             maxItems: this.multipleValue ? null : 1,
-            maxOptions: null,
             placeholder: this.placeholderValue || undefined,
-            hidePlaceholder: false,
             loadThrottle: this.delayValue,
             wrapperClass: `ts-wrapper ${this.containerClassValue}`.trim(),
             dropdownClass: `ts-dropdown ${this.dropdownClassValue}`.trim(),
-            // outside a modal at the body, so a scrolling table or card does not cut it off
-            dropdownParent: select.closest('.modal') ? null : 'body',
             shouldLoad(query) {
                 if (!controller.cacheValue) {
                     delete this.loadedSearches[query];
@@ -104,7 +95,7 @@ export default class extends Controller {
         this.dispatch('options', { detail: { options, params } });
         this.params = params;
 
-        this.tomSelect = new TomSelect(select, options);
+        this.tomSelect = createTomSelect(select, options);
         // dropdown_auto_width: at least as wide as the field, wider for long labels (Tom Select sets the width of a
         // dropdown at the body inline)
         this.tomSelect.on('dropdown_open', (dropdown) => {
@@ -117,9 +108,11 @@ export default class extends Controller {
         }
     }
 
+    // (after a move, the shown choice would no longer match the hidden inputs: see destroyTomSelect())
     disconnect() {
-        this.tomSelect?.destroy();
-        this.tomSelect = undefined;
+        if (destroyTomSelect(this.element, this.tomSelect)) {
+            this.tomSelect = undefined;
+        }
     }
 
     url(query, page) {

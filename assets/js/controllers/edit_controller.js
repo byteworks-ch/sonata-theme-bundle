@@ -42,15 +42,6 @@ export default class extends Controller {
         }
     }
 
-    /*
-     * Enables the submit buttons again, e.g. after a form in a modal was sent and came back with errors.
-     */
-    enableSubmit() {
-        this.submitters.forEach((submitter) => {
-            submitter.disabled = false;
-        });
-    }
-
     showFirstTabWithErrors(errorSelector) {
         let firstTabWithErrors = null;
 

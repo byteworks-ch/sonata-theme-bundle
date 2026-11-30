@@ -7,6 +7,8 @@
 {% set _form = block('form') is defined ? block('form')|trim : null %}
 {% set _show = block('show') is defined ? block('show')|trim : null %}
 {% set _list_table = block('list_table') is defined ? block('list_table')|trim : null %}
+{# after the table and before the panel, as the panel: see CRUD/base_list.html.twig #}
+{% set _list_filters_actions = block('list_filters_actions') is defined ? block('list_filters_actions')|trim : null %}
 {% set _list_filters = block('list_filters') is defined ? block('list_filters')|trim : null %}
 {% set _tab_menu = block('tab_menu') is defined ? block('tab_menu')|trim : null %}
 {% set _content = block('content') is defined ? block('content')|trim : null %}
@@ -14,9 +16,8 @@
 {% set _breadcrumb = block('breadcrumb') is defined ? block('breadcrumb')|trim : null %}
 {% set _actions = block('actions') is defined ? block('actions')|trim : null %}
 {% set _navbar_title = block('navbar_title') is defined ? block('navbar_title')|trim : null %}
-{% set _list_filters_actions = block('list_filters_actions') is defined ? block('list_filters_actions')|trim : null %}
 {% set _footer = block('footer')|trim %}
-{% set _use_select2 = adminlte4.select.enabled ?? sonata_config.getOption('use_select2') %}
+{% set _use_select2 = adminlte4.select.enhanced %}
 {% set _sidebar_collapsed = app.request.cookies.has('sonata_sidebar_hide')
     ? app.request.cookies.get('sonata_sidebar_hide') == '1'
     : adminlte4.sidebar.collapsed -%}
@@ -31,19 +32,7 @@
             <meta name="color-scheme" content="light dark">
         {% endblock %}
 
-        <meta name="sonata-config" content='{{ {
-            SKIN: null,
-            CONFIRM_EXIT: sonata_config.getOption('confirm_exit'),
-            USE_SELECT2: _use_select2,
-            USE_ICHECK: false,
-            USE_STICKYFORMS: sonata_config.getOption('use_stickyforms'),
-            DEBUG: sonata_config.getOption('js_debug'),
-        }|json_encode()|raw }}'
-        >
-        <meta name="sonata-translations" content='{{ {
-            CONFIRM_EXIT: 'confirm_exit'|trans({}, 'SonataAdminBundle'),
-        }|json_encode()|raw }}'
-        >
+        {{ include('@ByteworksSonataTheme/sonata_meta.html.twig') }}
 
         {# before the first paint: the color mode (a dark page does not flash white) and the held sidebar #}
         <script src="{{ asset('bundles/byteworkssonatatheme/head.js', 'sonata_admin') }}"></script>
@@ -284,37 +273,28 @@
                                             {% endif %}
 
                                             {% block sonata_admin_content_actions_wrappers %}
-                                                {% set _action_count = _actions|split('</a>')|length - 1 %}
-                                                {% if _action_count == 1 %}
-                                                    <ul class="adminlte4-actions adminlte4-actions-single list-unstyled mb-0">
-                                                        {{ _actions|raw }}
-                                                    </ul>
-                                                {% elseif _action_count > 1 %}
-                                                    <div class="dropdown adminlte4-actions">
-                                                        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                                                            {{ 'link_actions'|trans({}, 'SonataAdminBundle') }}
-                                                        </button>
-                                                        <ul class="dropdown-menu dropdown-menu-end">
+                                                {# as Sonata: shown for any action, also one without a link (a button or a form of a
+                                                   project's action template); a menu from two links on #}
+                                                {% if _actions|replace({'<li>': '', '</li>': ''})|trim is not empty %}
+                                                    {% if _actions|split('</a>')|length > 2 %}
+                                                        <div class="dropdown adminlte4-actions">
+                                                            <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                                                {{ 'link_actions'|trans({}, 'SonataAdminBundle') }}
+                                                            </button>
+                                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                                {{ _actions|raw }}
+                                                            </ul>
+                                                        </div>
+                                                    {% else %}
+                                                        <ul class="adminlte4-actions adminlte4-actions-single list-unstyled d-flex flex-wrap gap-1 mb-0">
                                                             {{ _actions|raw }}
                                                         </ul>
-                                                    </div>
+                                                    {% endif %}
                                                 {% endif %}
                                             {% endblock sonata_admin_content_actions_wrappers %}
 
                                             {% if _has_list_modes %}
-                                                <div class="btn-group btn-group-sm" role="group">
-                                                    {% for mode, settings in admin.listModes %}
-                                                        <a href="{{ admin.generateUrl('list', app.request.query.all|merge({_list_mode: mode})) }}"
-                                                           class="btn btn-outline-secondary{% if admin.getListMode() == mode %} active{% endif %}"
-                                                           title="{{ mode|trans({}, 'SonataAdminBundle') }}">
-                                                            {% if settings.icon is not defined and settings.class is defined %}
-                                                                <i class="{{ settings.class }}" aria-hidden="true"></i>
-                                                            {% else %}
-                                                                {{ settings.icon|default('')|parse_icon }}
-                                                            {% endif %}
-                                                        </a>
-                                                    {% endfor %}
-                                                </div>
+                                                {{ include('@ByteworksSonataTheme/list_modes.html.twig') }}
                                             {% endif %}
                                         </div>
                                     {% endif %}

@@ -11,6 +11,8 @@ namespace Byteworks\SonataThemeBundle\Skin;
  * surfaces), a color name or "gradient-<color>". The theme "page" leaves the region in the color mode of the page:
  * the documentation's "light" on a surface, so the header of "default" turns dark with the page as in AdminLTE's own
  * layout; "dark" and "light" pin the region to that mode. The palette is the one the colors come from.
+ *
+ * @internal
  */
 final class Presets
 {

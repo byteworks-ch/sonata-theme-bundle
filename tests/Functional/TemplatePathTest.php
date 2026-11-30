@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Byteworks\SonataThemeBundle\Tests\Functional;
 
+use Byteworks\SonataThemeBundle\DependencyInjection\Compiler\TemplatePathPass;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
@@ -21,7 +22,8 @@ final class TemplatePathTest extends KernelTestCase
         \assert($loader instanceof FilesystemLoader);
 
         $bundle = \dirname(__DIR__, 2);
-        foreach (['SonataAdmin', 'SonataForm', 'SonataTwig'] as $namespace) {
+        // the test app has the bundles of all the theme's namespaces
+        foreach (TemplatePathPass::NAMESPACES as $namespace) {
             $paths = array_map('realpath', $loader->getPaths($namespace));
             self::assertSame(realpath($bundle.'/templates/sonata/'.$namespace), $paths[0], $namespace);
             self::assertStringContainsString('/vendor/sonata-project/', (string) end($paths), $namespace);
@@ -29,6 +31,18 @@ final class TemplatePathTest extends KernelTestCase
 
         self::assertStringStartsWith(realpath($bundle.'/templates/sonata/SonataAdmin'), $twig->load('@SonataAdmin/standard_layout.html.twig')->getSourceContext()->getPath());
         self::assertStringContainsString('/vendor/sonata-project/admin-bundle/', $twig->load('@!SonataAdmin/standard_layout.html.twig')->getSourceContext()->getPath());
+    }
+
+    public function testAProjectOverrideExtendsTheThemesVersionUnderTheThemesNamespace(): void
+    {
+        $twig = self::getContainer()->get('twig');
+        \assert($twig instanceof Environment);
+        $bundle = \dirname(__DIR__, 2);
+
+        // "@!SonataAdmin/…" is Sonata's original; the theme's version has a name of its own (README, "Extending the
+        // layout")
+        $theme = $twig->load('@ByteworksSonataTheme/sonata/SonataAdmin/CRUD/base_list.html.twig')->getSourceContext()->getPath();
+        self::assertSame(realpath($bundle.'/templates/sonata/SonataAdmin/CRUD/base_list.html.twig'), realpath($theme));
     }
 
     public function testSkinStylesheetIsRemoved(): void

@@ -38,35 +38,48 @@ import SelectController from './controllers/select_controller';
 import SidebarController from './controllers/sidebar_controller';
 import SidebarMenuController from './controllers/sidebar_menu_controller';
 import ClampController from './controllers/clamp_controller';
+import ListFilterController from './controllers/list_filter_controller';
 import SortableController from './controllers/sortable_controller';
 
 window.bootstrap = bootstrap;
 
 const application = stimulus.Application.start();
-
-application.register('sonata-collection', CollectionController);
-application.register('sonata-confirm-exit', ConfirmExitController);
-application.register('sonata-filter', FilterController);
-application.register('sonata-filter-list', FilterListController);
-application.register('sonata-per-page', PerPageController);
-application.register('sonata-readmore', ReadmoreController);
-application.register('sonata-revision', RevisionController);
-
-application.register('sonata-association', AssociationController);
-application.register('sonata-autocomplete', AutocompleteController);
-application.register('sonata-batch', BatchController);
-application.register('sonata-choice-field-mask', ChoiceFieldMaskController);
-application.register('sonata-edit', EditController);
-application.register('sonata-inline-edit', InlineEditController);
-application.register('sonata-select', SelectController);
-application.register('sonata-sortable', SortableController);
-
-application.register('adminlte4-back', BackController);
-application.register('adminlte4-color-mode', ColorModeController);
-application.register('adminlte4-sidebar', SidebarController);
-application.register('adminlte4-sidebar-menu', SidebarMenuController);
-application.register('adminlte4-clamp', ClampController);
-
-// global.stimulus: scripts built against Sonata's app.js (e.g. the form extensions) take Stimulus from there
+// global.stimulus: scripts built against Sonata's app.js (e.g. the form extensions) take Stimulus from there; set
+// before the controllers, so these scripts work whatever happens below
 window.stimulus = stimulus;
 window.sonataApplication = application;
+
+// A controller that fails to load must not keep the others from loading. Stimulus asks a controller's shouldLoad
+// when it is registered, and Sonata's sonata-confirm-exit reads the meta tag "sonata-config" of the layout there,
+// which throws on a page without it (e.g. a project's own layout).
+function register(identifier, controller) {
+    try {
+        application.register(identifier, controller);
+    } catch (error) {
+        application.handleError(error, `Error loading controller "${identifier}"`, { identifier });
+    }
+}
+
+register('sonata-collection', CollectionController);
+register('sonata-confirm-exit', ConfirmExitController);
+register('sonata-filter', FilterController);
+register('sonata-filter-list', FilterListController);
+register('sonata-per-page', PerPageController);
+register('sonata-readmore', ReadmoreController);
+register('sonata-revision', RevisionController);
+
+register('sonata-association', AssociationController);
+register('sonata-autocomplete', AutocompleteController);
+register('sonata-batch', BatchController);
+register('sonata-choice-field-mask', ChoiceFieldMaskController);
+register('sonata-edit', EditController);
+register('sonata-inline-edit', InlineEditController);
+register('sonata-select', SelectController);
+register('sonata-sortable', SortableController);
+
+register('adminlte4-back', BackController);
+register('adminlte4-color-mode', ColorModeController);
+register('adminlte4-sidebar', SidebarController);
+register('adminlte4-sidebar-menu', SidebarMenuController);
+register('adminlte4-clamp', ClampController);
+register('adminlte4-list-filter', ListFilterController);

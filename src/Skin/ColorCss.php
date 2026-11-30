@@ -14,6 +14,8 @@ namespace Byteworks\SonataThemeBundle\Skin;
  * A color may have its own value for the dark color mode. Then the token --bs-<color> and everything derived from
  * the value (hover and active shades, link colors, subtle tones) switch with the color mode; the classes read the
  * token instead of a fixed value.
+ *
+ * @internal
  */
 final class ColorCss
 {

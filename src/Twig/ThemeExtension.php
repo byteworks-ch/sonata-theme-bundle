@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Byteworks\SonataThemeBundle\Twig;
 
+use Byteworks\SonataThemeBundle\Datagrid\FilterPlacement;
+use Byteworks\SonataThemeBundle\Datagrid\FilterPosition;
+use Sonata\AdminBundle\Admin\AdminInterface;
+use Sonata\AdminBundle\Filter\FilterInterface;
+use Sonata\AdminBundle\SonataConfiguration;
+use Symfony\Component\Form\FormView;
 use Twig\Extension\AbstractExtension;
 use Twig\Extension\GlobalsInterface;
 use Twig\TwigFilter;
@@ -11,6 +17,19 @@ use Twig\TwigFunction;
 
 /**
  * Theme options as the Twig global "adminlte4", and helpers for Sonata values that carry AdminLTE 2 classes.
+ *
+ * @internal the API are the Twig global, filters and functions (README), not this class
+ *
+ * @phpstan-type ThemeOptions array{
+ *     skin: array{name: string, palette: string, header: array{class: string, theme: ?string}, sidebar: array{class: string, theme: ?string}, primary: ?string, colors: ?string},
+ *     palette: string,
+ *     color_mode: array{default: string, toggle: bool},
+ *     sidebar: array{mini: bool, collapsed: bool},
+ *     brand: array{url: ?string, text: ?string, logo: array{light: ?string, dark: ?string, mini_light: ?string, mini_dark: ?string}},
+ *     layout: array{fixed_header: bool, fixed_footer: bool, fullscreen: bool, compact: bool, breadcrumb: string},
+ *     select: array{enabled: ?bool},
+ *     list: array{filter_position: string},
+ * }
  */
 final class ThemeExtension extends AbstractExtension implements GlobalsInterface
 {
@@ -20,11 +39,48 @@ final class ThemeExtension extends AbstractExtension implements GlobalsInterface
     private const COLORS = ['default' => 'secondary', 'aqua' => 'info', 'green' => 'success', 'yellow' => 'warning', 'red' => 'danger', 'blue' => 'primary', 'gray' => 'secondary'];
 
     /**
-     * @param array<string, mixed> $options
+     * Bootstrap 3 utility classes and their Bootstrap 5 counterparts.
      */
-    public function __construct(
-        private array $options,
-    ) {
+    private const UTILITY_CLASSES = ['hidden' => 'd-none', 'hide' => 'd-none', 'pull-right' => 'float-end', 'pull-left' => 'float-start', 'sr-only' => 'visually-hidden'];
+
+    /**
+     * The options with the values derived from them (see the constructor).
+     *
+     * @var array<string, mixed>
+     */
+    private array $options;
+
+    private FilterPosition $defaultFilterPosition;
+
+    /**
+     * Values derived from the options are resolved here once, for the templates that need them:
+     * - select.enhanced: whether select boxes get Tom Select (the option select.enabled, else Sonata's use_select2);
+     * - brand.name: the text of the brand (brand.text, else Sonata's title);
+     * - brand.logos: the logo variants light, dark, mini_light and mini_dark, each one falling back to the next one
+     *   that is set (light: Sonata's title_logo; dark: light; mini_light: light; mini_dark: mini_light, then dark).
+     *
+     * @param ThemeOptions $options
+     */
+    public function __construct(array $options, SonataConfiguration $sonataConfiguration)
+    {
+        $options['select']['enhanced'] = $options['select']['enabled'] ?? true === $sonataConfiguration->getOption('use_select2');
+
+        // an empty value counts as none (the text as well: logo_content hides it, and the logo needs it as its alt text)
+        $set   = static fn (?string $value): ?string => '' === $value ? null : $value;
+        $logo  = $options['brand']['logo'];
+        $light = $set($logo['light']) ?? $set($sonataConfiguration->getLogo());
+        $dark  = $set($logo['dark']) ?? $light;
+
+        $options['brand']['name']  = $set($options['brand']['text']) ?? $sonataConfiguration->getTitle();
+        $options['brand']['logos'] = [
+            'light'      => $light,
+            'dark'       => $dark,
+            'mini_light' => $set($logo['mini_light']) ?? $light,
+            'mini_dark'  => $set($logo['mini_dark']) ?? $set($logo['mini_light']) ?? $dark,
+        ];
+
+        $this->defaultFilterPosition = FilterPosition::fromOption($options['list']['filter_position']) ?? FilterPosition::Panel;
+        $this->options               = $options;
     }
 
     public function getGlobals(): array
@@ -37,14 +93,44 @@ final class ThemeExtension extends AbstractExtension implements GlobalsInterface
         return [
             new TwigFilter('adminlte4_card_class', $this->cardClass(...)),
             new TwigFilter('adminlte4_color', $this->color(...)),
+            new TwigFilter('adminlte4_class', $this->utilityClass(...)),
         ];
     }
 
     public function getFunctions(): array
     {
         return [
-            new TwigFunction('adminlte4_unsupported', $this->unsupported(...)),
+            new TwigFunction('adminlte4_filter_placement', $this->filterPlacement(...)),
+            new TwigFunction('adminlte4_panel_filters', $this->panelFilters(...)),
         ];
+    }
+
+    /**
+     * Where the list shows the filters of an admin (see FilterPlacement), with the theme option list.filter_position as
+     * the default; in the list of a modal all of them stay in the panel.
+     *
+     * @param AdminInterface<object> $admin
+     *
+     * @return array{columns: array<string, FilterInterface>, panel: list<FilterInterface>, toolbar: array{}}
+     */
+    public function filterPlacement(AdminInterface $admin, bool $modal = false): array
+    {
+        return FilterPlacement::resolve($admin, $this->defaultFilterPosition, $modal);
+    }
+
+    /**
+     * The filters of Sonata's panel and of its dropdown: those placed there, and those of a column the list has not
+     * rendered (see FilterPlacement::panelFilters()). The placement comes from filterPlacement(), which base_list
+     * resolves once for the table, the dropdown and the panel.
+     *
+     * @param AdminInterface<object>                                                                         $admin
+     * @param array{columns: array<string, FilterInterface>, panel: list<FilterInterface>, toolbar: array{}} $placement
+     *
+     * @return list<FilterInterface>
+     */
+    public function panelFilters(AdminInterface $admin, FormView $form, array $placement): array
+    {
+        return FilterPlacement::panelFilters($admin, $placement, $form);
     }
 
     /**
@@ -82,6 +168,20 @@ final class ThemeExtension extends AbstractExtension implements GlobalsInterface
     }
 
     /**
+     * Bootstrap 5 classes for the Bootstrap 3 utility classes of a class list, e.g. the column class of a form group
+     * ("hidden", which SonataPageBundle's block admin sets in the composer, becomes "d-none"; "col-xs-6" "col-6").
+     */
+    public function utilityClass(?string $classes): string
+    {
+        $result = [];
+        foreach (preg_split('/\s+/', trim((string) $classes), -1, \PREG_SPLIT_NO_EMPTY) ?: [] as $class) {
+            $result[] = self::UTILITY_CLASSES[$class] ?? (preg_replace('/^col-xs-/', 'col-', $class) ?? $class);
+        }
+
+        return implode(' ', array_unique($result));
+    }
+
+    /**
      * Bootstrap 5 color name for an AdminLTE 2 color ("aqua" → "info", "bg-red" → "danger").
      */
     public function color(?string $color): string
@@ -89,13 +189,5 @@ final class ThemeExtension extends AbstractExtension implements GlobalsInterface
         $color = preg_replace('/^(bg|label|btn|text)-/', '', (string) $color) ?? '';
 
         return self::COLORS[$color] ?? ('' === $color ? 'secondary' : $color);
-    }
-
-    /**
-     * Fails loudly where a template has not been ported to AdminLTE 4 yet, instead of rendering Bootstrap 3 markup.
-     */
-    public function unsupported(string $template): never
-    {
-        throw new \LogicException(\sprintf('The template "%s" is not ported to AdminLTE 4 yet.', $template));
     }
 }

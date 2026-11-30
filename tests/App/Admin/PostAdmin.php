@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Byteworks\SonataThemeBundle\Tests\App\Admin;
 
+use Byteworks\SonataThemeBundle\Datagrid\FilterPosition;
 use Byteworks\SonataThemeBundle\Tests\App\Entity\Post;
 use Knp\Menu\ItemInterface;
 use Sonata\AdminBundle\Admin\AbstractAdmin;
@@ -11,10 +12,12 @@ use Sonata\AdminBundle\Admin\AdminInterface;
 use Sonata\AdminBundle\Datagrid\DatagridMapper;
 use Sonata\AdminBundle\Datagrid\ListMapper;
 use Sonata\AdminBundle\Form\FormMapper;
+use Sonata\AdminBundle\Form\Type\ModelAutocompleteType;
 use Sonata\AdminBundle\Form\Type\ModelListType;
 use Sonata\AdminBundle\Form\Type\ModelType;
 use Sonata\AdminBundle\Show\ShowMapper;
 use Sonata\DoctrineORMAdminBundle\Filter\DateTimeRangeFilter;
+use Sonata\DoctrineORMAdminBundle\Filter\ModelFilter;
 use Sonata\Form\Type\CollectionType;
 use Sonata\Form\Type\DateTimePickerType;
 use Sonata\Form\Type\DateTimeRangePickerType;
@@ -48,6 +51,7 @@ final class PostAdmin extends AbstractAdmin
             ->addIdentifier('title')
             ->add('category')
             ->add('author')
+            ->add('tags')
             ->add('published', null, ['editable' => true])
             ->add('publishedAt')
             ->add(ListMapper::NAME_ACTIONS, null, ['actions' => ['show' => [], 'edit' => [], 'delete' => []]]);
@@ -55,11 +59,22 @@ final class PostAdmin extends AbstractAdmin
 
     protected function configureDatagridFilters(DatagridMapper $filter): void
     {
+        // author (autocomplete), tags (several values) and published (yes, no or both) under their columns, the others
+        // in Sonata's panel
         $filter
             ->add('title')
-            ->add('published')
+            ->add('published', null, [FilterPosition::OPTION => FilterPosition::Column])
             ->add('category')
-            ->add('publishedAt', DateTimeRangeFilter::class, ['field_type' => DateTimeRangePickerType::class]);
+            ->add('publishedAt', DateTimeRangeFilter::class, ['field_type' => DateTimeRangePickerType::class])
+            ->add('author', ModelFilter::class, [
+                FilterPosition::OPTION => FilterPosition::Column,
+                'field_type' => ModelAutocompleteType::class,
+                'field_options' => ['property' => 'name'],
+            ])
+            ->add('tags', null, [
+                FilterPosition::OPTION => FilterPosition::Column,
+                'field_options' => ['multiple' => true],
+            ]);
     }
 
     protected function configureFormFields(FormMapper $form): void

@@ -49,6 +49,9 @@ final class ErrorPageTest extends WebTestCase
         self::assertSame('click->adminlte4-back#back', $back->attr('data-action'));
         self::assertCount(1, $page->filter('main .adminlte4-login-logo'));
         self::assertCount(1, $page->filter('link[href*="bundles/byteworkssonatatheme/app.css"]'));
+        // Sonata's options for its scripts: sonata-confirm-exit reads them when app.js registers it
+        self::assertIsArray(json_decode((string) $page->filter('meta[name="sonata-config"]')->attr('content'), true, flags: \JSON_THROW_ON_ERROR));
+        self::assertIsArray(json_decode((string) $page->filter('meta[name="sonata-translations"]')->attr('content'), true, flags: \JSON_THROW_ON_ERROR));
         self::assertDoesNotMatchRegularExpression('#<script(?![^>]*\bsrc=)[^>]*>#i', $html, 'Inline script found.');
         self::assertStringNotContainsString('secret', $html);
         self::assertStringNotContainsString('ROLE_SECRET', $html);
@@ -63,6 +66,10 @@ final class ErrorPageTest extends WebTestCase
         self::assertSame('Seite nicht gefunden', trim($page->filter('main h1')->text()));
         self::assertSame('Zur Startseite', trim($page->filter('main a.btn-primary')->text()));
         self::assertSame('Zurück', trim($page->filter('main button')->text()));
+        // the theme's texts for its scripts (assets/js/lib/label.js)
+        $texts = json_decode((string) $page->filter('meta[name="sonata-translations"]')->attr('content'), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($texts);
+        self::assertSame(['Schließen', 'Speichern', 'Abbrechen'], [$texts['ADMINLTE4_CLOSE'] ?? null, $texts['ADMINLTE4_SAVE'] ?? null, $texts['ADMINLTE4_CANCEL'] ?? null]);
     }
 
     public function testSymfonysPreviewShowsTheErrorPage(): void
