@@ -1,5 +1,32 @@
 # byteworks/sonata-theme-bundle
 
+> [!IMPORTANT]
+> **This bundle is no longer maintained.**
+>
+> With the release of [Vivace](https://github.com/vivace-project),
+> our independent open-source ecosystem based on selected Sonata
+> components, we have moved further development of this theme
+> into the Vivace project.
+>
+> The actively maintained successor is
+> [`vivace-project/adminlte-theme-bundle`](https://github.com/vivace-project/adminlte-theme-bundle).
+>
+> This repository will remain available for existing Sonata
+> projects, but will no longer receive updates, bug fixes or
+> compatibility improvements.
+>
+> For existing Sonata projects looking to migrate to Vivace,
+> we provide a dedicated CLI and migration tool.
+>
+> - [Vivace Project](https://github.com/vivace-project)
+> - [Documentation](https://docs.vivace-project.org/)
+> - [Migration Tool](https://github.com/vivace-project/migrator)
+>
+> Thank you to the Sonata community for providing the foundation
+> on which this project was built.
+
+---
+
 A complete theme for **SonataAdminBundle 4.x** on **AdminLTE 4** (Bootstrap 5.3), without jQuery.
 
 Sonata Admin renders its interface with AdminLTE 2.4, Bootstrap 3 and jQuery plus plugins (Select2, iCheck,
